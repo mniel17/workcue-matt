@@ -1,0 +1,612 @@
+import { createClient } from '@supabase/supabase-js'
+import { utcToLocalDate, createDateRange } from './utils'
+import type { Profile, Ritual, Transition, Notification, OrganizationAnalytics, MemberAnalytics, OrganizationAnalyticsDaily, MemberAnalyticsDaily, RitualUsageStats } from '@/types'
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error('Missing Supabase environment variables')
+}
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: true
+  }
+})
+
+// Database helper functions
+export const db = {
+  // Profiles
+  async getProfile(userId: string) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .single()
+    
+    if (error) throw error
+    return data
+  },
+
+  async updateProfile(userId: string, updates: Partial<Profile>) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq('id', userId)
+      .select()
+      .single()
+    
+    if (error) throw error
+    return data
+  },
+
+  async setPreferredRitual(ritualKind: 'enter' | 'exit', ritualId: string) {
+    const { error } = await supabase.rpc('set_preferred_ritual', {
+      ritual_kind: ritualKind,
+      ritual_id: ritualId
+    })
+    
+    if (error) throw error
+  },
+
+  // Rituals
+  async getRituals(kind?: 'enter' | 'exit') {
+    let query = supabase
+      .from('rituals')
+      .select('*')
+      .order('is_default', { ascending: false })
+      .order('created_at', { ascending: false })
+
+    if (kind) {
+      query = query.eq('kind', kind)
+    }
+
+    const { data, error } = await query
+    if (error) throw error
+    return data
+  },
+
+  async createRitual(ritual: Omit<Ritual, 'id' | 'created_at' | 'updated_at'>) {
+    const { data, error } = await supabase
+      .from('rituals')
+      .insert(ritual)
+      .select()
+      .single()
+    
+    if (error) throw error
+    return data
+  },
+
+  async updateRitual(id: string, updates: Partial<Ritual>) {
+    const { data, error } = await supabase
+      .from('rituals')
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single()
+    
+    if (error) throw error
+    return data
+  },
+
+  async deleteRitual(id: string) {
+    const { error } = await supabase
+      .from('rituals')
+      .delete()
+      .eq('id', id)
+    
+    if (error) throw error
+  },
+
+  // Transitions
+  async createTransition(transition: Omit<Transition, 'id'>) {
+    const { data, error } = await supabase
+      .from('transitions')
+      .insert(transition)
+      .select()
+      .single()
+    
+    if (error) throw error
+    return data
+  },
+
+  async getTransitions(userId?: string, limit = 50) {
+    let query = supabase
+      .from('transitions')
+      .select('*')
+      .order('completed_at', { ascending: false })
+      .limit(limit)
+
+    if (userId) {
+      query = query.eq('user_id', userId)
+    }
+
+    const { data, error } = await query
+    if (error) throw error
+    return data
+  },
+
+  // Notifications
+  async getNotifications(userId: string) {
+    const { data, error } = await supabase
+      .from('notifications')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+    
+    if (error) throw error
+    return data
+  },
+
+  async createNotification(notification: Omit<Notification, 'id' | 'created_at' | 'updated_at'>) {
+    const { data, error } = await supabase
+      .from('notifications')
+      .insert(notification)
+      .select()
+      .single()
+    
+    if (error) throw error
+    return data
+  },
+
+  async updateNotification(id: string, updates: Partial<Notification>) {
+    const { data, error } = await supabase
+      .from('notifications')
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single()
+    
+    if (error) throw error
+    return data
+  },
+
+  async deleteNotification(id: string) {
+    const { error } = await supabase
+      .from('notifications')
+      .delete()
+      .eq('id', id)
+    
+    if (error) throw error
+  },
+
+  // Admin functions
+  async getActiveUsers(daysBack = 7) {
+    const { data, error } = await supabase.rpc('get_active_users', { days_back: daysBack })
+    if (error) throw error
+    return data[0]
+  },
+
+  async getTransitionsPerDay(daysBack = 14) {
+    const { data, error } = await supabase.rpc('get_transitions_per_day', { days_back: daysBack })
+    if (error) throw error
+    return data
+  },
+
+  async getAvgTransitionsPerUser(daysBack = 7) {
+    const { data, error } = await supabase.rpc('get_avg_transitions_per_user', { days_back: daysBack })
+    if (error) throw error
+    return data[0]
+  },
+
+  async getRetentionData() {
+    const { data, error } = await supabase.rpc('get_retention_data')
+    if (error) throw error
+    return data[0]
+  },
+
+  // Organization functions
+  async createOrganization(name: string) {
+    const { data, error } = await supabase.rpc('create_organization', { org_name: name })
+    if (error) throw error
+    return data[0]
+  },
+
+  async joinOrganization(code: string) {
+    const { data, error } = await supabase.rpc('join_organization', { org_code: code })
+    if (error) throw error
+    const row = data?.[0] || {}
+    // Normalize across legacy and new function return shapes
+    if (typeof row.success === 'boolean') {
+      return row
+    }
+    if (row.organization_id) {
+      return { success: true, organization_id: row.organization_id, organization_name: row.organization_name }
+    }
+    return { success: false, message: 'Failed to join organization' }
+  },
+
+  async getOrganizations() {
+    const { data, error } = await supabase
+      .from('organizations')
+      .select('*')
+      .order('created_at', { ascending: false })
+    
+    if (error) throw error
+    return data || []
+  },
+
+  async getOrganizationMembers(organizationId: string) {
+    const { data, error } = await supabase.rpc('get_organization_members', { 
+      org_id: organizationId 
+    })
+    
+    if (error) throw error
+    return data
+  },
+
+  async getOrganizationAnalytics(organizationId: string): Promise<OrganizationAnalytics> {
+    // Get total members
+    const { count: totalMembers } = await supabase
+      .from('profiles')
+      .select('*', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+
+    // Get last 7 days data
+    const sevenDaysAgo = new Date()
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+    const startDate = sevenDaysAgo.toISOString().split('T')[0]
+
+    // Get organization members
+    const { data: members } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('organization_id', organizationId)
+
+    if (!members || members.length === 0) {
+      return {
+        total_members: 0,
+        active_members_7d: 0,
+        total_transitions_7d: 0,
+        avg_transitions_per_member: 0
+      }
+    }
+
+    const memberIds = members.map(m => m.id)
+
+    // Get transitions in last 7 days
+    const { data: transitions } = await supabase
+      .from('transitions')
+      .select('user_id, kind')
+      .in('user_id', memberIds)
+      .gte('completed_at', `${startDate}T00:00:00`)
+
+    const totalTransitions7d = transitions?.length || 0
+    const activeMembers7d = new Set(transitions?.map(t => t.user_id) || []).size
+    const avgTransitionsPerMember = activeMembers7d > 0 ? Math.round((totalTransitions7d / activeMembers7d) * 100) / 100 : 0
+
+    return {
+      total_members: totalMembers || 0,
+      active_members_7d: activeMembers7d,
+      total_transitions_7d: totalTransitions7d,
+      avg_transitions_per_member: avgTransitionsPerMember
+    }
+  },
+
+  async getMemberAnalytics(_organizationId: string, memberId: string): Promise<MemberAnalytics> {
+    // Get all transitions for this member
+    const { data: allTransitions } = await supabase
+      .from('transitions')
+      .select('completed_at, kind, ritual_id, rituals(title)')
+      .eq('user_id', memberId)
+      .order('completed_at', { ascending: false })
+
+    // Get last 7 days data
+    const sevenDaysAgo = new Date()
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+    const startDate = sevenDaysAgo.toISOString().split('T')[0]
+
+    const transitions7d = allTransitions?.filter(t => t.completed_at >= `${startDate}T00:00:00`) || []
+    const lastActivity = allTransitions?.[0]?.completed_at || null
+
+    // Get preferred rituals
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('preferred_enter_ritual_id, preferred_exit_ritual_id')
+      .eq('id', memberId)
+      .single()
+
+    const { data: enterRitual } = await supabase
+      .from('rituals')
+      .select('title')
+      .eq('id', profile?.preferred_enter_ritual_id)
+      .single()
+
+    const { data: exitRitual } = await supabase
+      .from('rituals')
+      .select('title')
+      .eq('id', profile?.preferred_exit_ritual_id)
+      .single()
+
+    return {
+      total_transitions: allTransitions?.length || 0,
+      transitions_7d: transitions7d.length,
+      last_activity: lastActivity,
+      preferred_enter_ritual: enterRitual?.title || null,
+      preferred_exit_ritual: exitRitual?.title || null
+    }
+  },
+
+  async updateMemberRole(_organizationId: string, memberId: string, role: 'admin' | 'supervisor' | 'member' | 'owner') {
+    const { error } = await supabase.rpc('update_organization_role', {
+      user_id: memberId,
+      new_role: role
+    })
+    
+    if (error) throw error
+  },
+
+  async removeMember(organizationId: string, memberId: string) {
+    const { error } = await supabase
+      .from('profiles')
+      .update({ organization_id: null, organization_role: null })
+      .eq('id', memberId)
+      .eq('organization_id', organizationId)
+    
+    if (error) throw error
+  },
+
+  async getOrganizationById(organizationId: string) {
+    const { data, error } = await supabase
+      .from('organizations')
+      .select('*')
+      .eq('id', organizationId)
+      .maybeSingle()
+    
+    if (error) throw error
+    return data // may be null if not found
+  },
+
+  async leaveOrganization(userId: string) {
+    const { error } = await supabase
+      .from('profiles')
+      .update({ organization_id: null, organization_role: null })
+      .eq('id', userId)
+    
+    if (error) throw error
+  },
+
+  // User management functions (admin only)
+  async getAllUsers() {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .order('created_at', { ascending: false })
+    
+    if (error) throw error
+    return data
+  },
+
+  async updateUserRole(userId: string, role: 'default' | 'admin' | 'org_owner') {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ role, updated_at: new Date().toISOString() })
+      .eq('id', userId)
+      .select()
+      .single()
+    
+    if (error) throw error
+    return data
+  },
+
+  // Enhanced analytics functions - using direct queries instead of RPC
+  async getOrganizationAnalyticsRange(organizationId: string, startDate: string, endDate: string): Promise<OrganizationAnalyticsDaily[]> {
+    // Get all organization members first
+    const { data: members } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('organization_id', organizationId)
+
+    if (!members || members.length === 0) {
+      return []
+    }
+
+    const memberIds = members.map(m => m.id)
+
+    // Get transitions for organization members
+    const { data: transitions, error: transitionsError } = await supabase
+      .from('transitions')
+      .select(`
+        completed_at,
+        kind,
+        ritual_id,
+        user_id,
+        rituals(title, duration_seconds)
+      `)
+      .in('user_id', memberIds)
+      .gte('completed_at', `${startDate}T00:00:00`)
+      .lte('completed_at', `${endDate}T23:59:59`)
+      .order('completed_at', { ascending: false })
+
+    if (transitionsError) throw transitionsError
+
+    // Create a complete date range from startDate to endDate
+    const dateRange = createDateRange(startDate, endDate)
+
+    // Group by date and calculate analytics
+    const dailyData = new Map<string, OrganizationAnalyticsDaily>()
+    
+    // Initialize all dates in range with zero values
+    dateRange.forEach(date => {
+      dailyData.set(date, {
+        date,
+        total_enter_transitions: 0,
+        total_exit_transitions: 0,
+        unique_active_members: 0,
+        avg_ritual_duration_seconds: 0,
+        most_popular_enter_ritual_title: null,
+        most_popular_exit_ritual_title: null
+      })
+    })
+    
+    transitions?.forEach(transition => {
+      // Convert UTC timestamp to user's local date
+      const localDate = utcToLocalDate(transition.completed_at)
+      
+      if (dailyData.has(localDate)) {
+        const dayData = dailyData.get(localDate)!
+        if (transition.kind === 'enter') {
+          dayData.total_enter_transitions++
+        } else {
+          dayData.total_exit_transitions++
+        }
+      }
+    })
+
+    // Calculate unique active members per day
+    for (const [date, dayData] of dailyData) {
+      const dayTransitions = transitions?.filter(t => {
+        const localDate = utcToLocalDate(t.completed_at)
+        return localDate === date
+      }) || []
+      
+      dayData.unique_active_members = new Set(dayTransitions.map(t => t.user_id)).size
+      
+      // Calculate average duration
+      const durations = dayTransitions
+        .map(t => (t as any).rituals?.duration_seconds as number | undefined)
+        .filter(d => d !== null && d !== undefined) as number[]
+      
+      if (durations.length > 0) {
+        dayData.avg_ritual_duration_seconds = Math.round(durations.reduce((a, b) => a + b, 0) / durations.length)
+      }
+    }
+
+    return Array.from(dailyData.values()).sort((a, b) => a.date.localeCompare(b.date))
+  },
+
+  async getMemberAnalyticsRange(organizationId: string, startDate: string, endDate: string): Promise<MemberAnalyticsDaily[]> {
+    // Get organization members
+    const { data: members } = await supabase
+      .from('profiles')
+      .select('id, display_name')
+      .eq('organization_id', organizationId)
+
+    if (!members || members.length === 0) {
+      return []
+    }
+
+    const memberIds = members.map(m => m.id)
+    const memberMap = new Map(members.map(m => [m.id, m.display_name]))
+
+    // Get transitions for organization members
+    const { data: transitions, error } = await supabase
+      .from('transitions')
+      .select(`
+        user_id,
+        completed_at,
+        kind,
+        ritual_id,
+        rituals(title, duration_seconds)
+      `)
+      .in('user_id', memberIds)
+      .gte('completed_at', `${startDate}T00:00:00`)
+      .lte('completed_at', `${endDate}T23:59:59`)
+      .order('completed_at', { ascending: false })
+
+    if (error) throw error
+
+    // Group by user and date
+    const memberData = new Map<string, MemberAnalyticsDaily>()
+    
+    transitions?.forEach(transition => {
+      // Convert UTC timestamp to user's local date
+      const localDate = utcToLocalDate(transition.completed_at)
+      const key = `${transition.user_id}-${localDate}`
+      
+      if (!memberData.has(key)) {
+        memberData.set(key, {
+          user_id: transition.user_id,
+          display_name: memberMap.get(transition.user_id) || null,
+          date: localDate,
+          enter_transitions: 0,
+          exit_transitions: 0,
+          total_ritual_time_seconds: 0,
+          enter_ritual_titles: [],
+          exit_ritual_titles: []
+        })
+      }
+      
+      const memberDay = memberData.get(key)!
+      if (transition.kind === 'enter') {
+        memberDay.enter_transitions++
+        if ((transition as any).rituals?.title) {
+          memberDay.enter_ritual_titles.push((transition as any).rituals.title as string)
+        }
+      } else {
+        memberDay.exit_transitions++
+        if ((transition as any).rituals?.title) {
+          memberDay.exit_ritual_titles.push((transition as any).rituals.title as string)
+        }
+      }
+
+      // Add ritual duration to total time
+      if ((transition as any).rituals?.duration_seconds) {
+        memberDay.total_ritual_time_seconds += (transition as any).rituals.duration_seconds as number
+      }
+    })
+
+    return Array.from(memberData.values()).sort((a, b) => b.date.localeCompare(a.date))
+  },
+
+  async getOrganizationRitualStats(organizationId: string, startDate: string, endDate: string): Promise<RitualUsageStats[]> {
+    // Get organization members
+    const { data: members } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('organization_id', organizationId)
+
+    if (!members || members.length === 0) {
+      return []
+    }
+
+    const memberIds = members.map(m => m.id)
+
+    // Get transitions for organization members
+    const { data: transitions, error } = await supabase
+      .from('transitions')
+      .select(`
+        ritual_id,
+        kind,
+        user_id,
+        rituals(title, duration_seconds)
+      `)
+      .in('user_id', memberIds)
+      .gte('completed_at', `${startDate}T00:00:00`)
+      .lte('completed_at', `${endDate}T23:59:59`)
+
+    if (error) throw error
+
+    // Group by ritual
+    const ritualStats = new Map<string, RitualUsageStats>()
+    
+    transitions?.forEach(transition => {
+      const ritualId = transition.ritual_id
+      if (!ritualId || !transition.rituals) return
+      
+      if (!ritualStats.has(ritualId)) {
+        ritualStats.set(ritualId, {
+          ritual_id: ritualId,
+          ritual_title: (transition as any).rituals.title as string,
+          ritual_kind: transition.kind as 'enter' | 'exit',
+          usage_count: 0,
+          unique_users: 0,
+          avg_duration_seconds: ((transition as any).rituals.duration_seconds as number | undefined) || 0
+        })
+      }
+      
+      ritualStats.get(ritualId)!.usage_count++
+    })
+
+    // Calculate unique users for each ritual
+    for (const [ritualId, stats] of ritualStats) {
+      const ritualTransitions = transitions?.filter(t => t.ritual_id === ritualId) || []
+      stats.unique_users = new Set(ritualTransitions.map(t => t.user_id)).size
+    }
+
+    return Array.from(ritualStats.values()).sort((a, b) => b.usage_count - a.usage_count)
+  }
+}

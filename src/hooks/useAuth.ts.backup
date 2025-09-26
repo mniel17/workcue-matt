@@ -1,0 +1,161 @@
+import { useState, useEffect } from 'react'
+import { User, Session } from '@supabase/supabase-js'
+import { supabase, db } from '@/lib/supabase'
+import type { Profile } from '@/types'
+
+export function useAuth() {
+  const [user, setUser] = useState<User | null>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [session, setSession] = useState<Session | null>(null)
+  const [profileLoading, setProfileLoading] = useState(false)
+
+  useEffect(() => {
+    // Get initial session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      console.log('useAuth: Initial session:', session?.user?.id || 'No user')
+      setSession(session)
+      setUser(session?.user ?? null)
+      if (session?.user) {
+        loadProfile(session.user.id)
+      } else {
+        setLoading(false)
+      }
+    })
+
+    // Listen for auth changes
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log('useAuth: Auth state change:', event, session?.user?.id || 'No user')
+      
+      // Only process if the session actually changed
+      if (session?.user?.id !== user?.id) {
+        setSession(session)
+        setUser(session?.user ?? null)
+        
+        if (session?.user) {
+          await loadProfile(session.user.id)
+        } else {
+          console.log('useAuth: Clearing profile and stopping loading')
+          setProfile(null)
+          setLoading(false)
+        }
+      }
+    })
+
+    return () => subscription.unsubscribe()
+  }, [])
+
+  const loadProfile = async (userId: string) => {
+    // Prevent multiple simultaneous profile loads
+    if (profileLoading) {
+      console.log('useAuth: Profile already loading, skipping')
+      setLoading(false) // Make sure loading is set to false even if we skip
+      return
+    }
+    
+    try {
+      setProfileLoading(true)
+      console.log('useAuth: Loading profile for user:', userId)
+      
+      // Add timeout to prevent hanging
+      const profilePromise = db.getProfile(userId)
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Profile loading timeout after 5 seconds')), 5000)
+      )
+      
+      const profileData = await Promise.race([profilePromise, timeoutPromise]) as any
+      console.log('useAuth: Loaded profile:', profileData)
+      setProfile(profileData)
+    } catch (error) {
+      console.error('Error loading profile:', error)
+      // Create a fallback profile if database is unreachable
+      console.log('useAuth: Creating fallback profile due to error')
+      setProfile({
+        id: userId,
+        role: 'student',
+        display_name: 'User',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      })
+    } finally {
+      setProfileLoading(false)
+      setLoading(false)
+    }
+  }
+
+  const signUp = async (email: string, password: string, displayName?: string) => {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          display_name: displayName
+        }
+      }
+    })
+    return { data, error }
+  }
+
+  const signIn = async (email: string, password: string) => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    })
+    return { data, error }
+  }
+
+  const signOut = async () => {
+    console.log('useAuth: Starting sign out process')
+    try {
+      const { error } = await supabase.auth.signOut()
+      console.log('useAuth: Sign out response received, error:', error)
+      
+      // Manually clear local state if Supabase sign out succeeds
+      if (!error) {
+        console.log('useAuth: Manually clearing local auth state')
+        setUser(null)
+        setProfile(null)
+        setSession(null)
+        setLoading(false)
+      }
+      
+      return { error }
+    } catch (err) {
+      console.error('useAuth: Sign out exception:', err)
+      // Even if there's an error, clear local state
+      console.log('useAuth: Clearing local auth state due to error')
+      setUser(null)
+      setProfile(null)
+      setSession(null)
+      setLoading(false)
+      return { error: err }
+    }
+  }
+
+  const updateProfile = async (updates: Partial<Profile>) => {
+    if (!user) return { error: new Error('No user logged in') }
+    
+    try {
+      const updatedProfile = await db.updateProfile(user.id, updates)
+      setProfile(updatedProfile)
+      return { data: updatedProfile, error: null }
+    } catch (error) {
+      return { data: null, error }
+    }
+  }
+
+  return {
+    user,
+    profile,
+    session,
+    loading,
+    signUp,
+    signIn,
+    signOut,
+    updateProfile,
+    isAdmin: profile?.role === 'admin',
+    isStudent: profile?.role === 'student'
+  }
+}
