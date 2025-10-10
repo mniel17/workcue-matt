@@ -24,14 +24,14 @@ export function About() {
           <section className="mb-8">
             <h2 className="text-2xl font-semibold text-gray-800 mb-4">How WorkCue helps</h2>
             <p className="text-gray-700 mb-4">
-              WorkCue gives you simple, guided cues to switch in and out of "nurse mode."
+              WorkCue gives you simple, guided transitions to switch in and out of "nurse mode."
             </p>
             <div className="mb-4">
               <p className="text-gray-700 mb-2">
-                <strong>Enter Mode</strong> helps you get centered and ready before clinicals, labs, or exams.
+                <strong>Enter Transition</strong> helps you get centered and ready before clinicals, labs, or exams.
               </p>
               <p className="text-gray-700">
-                <strong>Exit Mode</strong> helps you decompress and transition back into your personal life.
+                <strong>Exit Transition</strong> helps you decompress and transition back into your personal life.
               </p>
             </div>
             <p className="text-gray-700 mb-4">Each ritual is:</p>

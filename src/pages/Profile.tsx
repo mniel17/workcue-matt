@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useInstantAuth } from '@/hooks/useInstantAuth'
 import { useInstantRituals } from '@/hooks/useInstantRituals'
 import { useInstantNotifications } from '@/hooks/useInstantNotifications'
+import { usePushNotifications } from '@/hooks/usePushNotifications'
 import { useInstantOrganizations } from '@/hooks/useInstantOrganizations'
 import { Button } from '@/components/Button'
 import { InstallPWA } from '@/components/InstallPWA'
@@ -14,9 +15,15 @@ export function Profile() {
   const { rituals } = useInstantRituals()
   const { 
     permission, 
-    testNotification, 
     requestPermission 
   } = useInstantNotifications(user?.id)
+  const { 
+    isSupported, 
+    subscription, 
+    isSubscribing,
+    subscribe, 
+    testNotification: testPushNotification 
+  } = usePushNotifications()
   const { joinOrganization } = useInstantOrganizations()
   
   const [isSaving, setIsSaving] = useState(false)
@@ -130,6 +137,32 @@ export function Profile() {
       setSaveMessage('Failed to leave organization. Please try again.')
     } finally {
       setIsLeavingOrg(false)
+    }
+  }
+
+  const handleEnableNotifications = async () => {
+    if (!isSupported) {
+      setSaveMessage('Push notifications are not supported in this browser.')
+      return
+    }
+
+    try {
+      // First request permission
+      const newPermission = await requestPermission()
+      if (newPermission !== 'granted') {
+        setSaveMessage('Notification permission was denied. Please enable notifications in your browser settings.')
+        return
+      }
+
+      // Then set up push subscription
+      await subscribe()
+      setSaveMessage('Notifications enabled successfully!')
+      
+      // Clear message after 3 seconds
+      setTimeout(() => setSaveMessage(''), 3000)
+    } catch (error) {
+      console.error('Error enabling notifications:', error)
+      setSaveMessage('Failed to enable notifications. Please try again.')
     }
   }
 
@@ -320,24 +353,35 @@ export function Profile() {
           {/* Notification Permission Status */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Notification Permission
+              Push Notifications
             </label>
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-gray-600">
-                  {permission === 'granted' && '✅ Notifications are enabled'}
-                  {permission === 'denied' && '❌ Notifications are blocked'}
-                  {permission === 'default' && '⚠️ Permission not requested yet'}
+                  {!isSupported && '❌ Not supported in this browser'}
+                  {isSupported && permission === 'granted' && subscription && '✅ Notifications are fully enabled'}
+                  {isSupported && permission === 'granted' && !subscription && '⚠️ Permission granted but setup incomplete'}
+                  {isSupported && permission === 'denied' && '❌ Notifications are blocked'}
+                  {isSupported && permission === 'default' && '⚠️ Permission not requested yet'}
                 </p>
+                {isSupported && permission === 'granted' && subscription && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    You'll receive reminders and can test notifications below
+                  </p>
+                )}
               </div>
               <div className="flex space-x-2">
-                {permission !== 'granted' && (
-                  <Button onClick={requestPermission} variant="primary">
-                    Enable Notifications
+                {isSupported && (permission !== 'granted' || !subscription) && (
+                  <Button 
+                    onClick={handleEnableNotifications} 
+                    variant="primary"
+                    disabled={isSubscribing}
+                  >
+                    {isSubscribing ? 'Setting up...' : 'Enable Notifications'}
                   </Button>
                 )}
-                {permission === 'granted' && (
-                  <Button onClick={testNotification} variant="outline">
+                {isSupported && permission === 'granted' && subscription && (
+                  <Button onClick={testPushNotification} variant="outline">
                     Test Notification
                   </Button>
                 )}

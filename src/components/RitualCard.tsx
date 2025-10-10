@@ -12,15 +12,27 @@ interface RitualCardProps {
   onStart?: () => void
   onComplete?: () => void
   onSetAsDefault?: () => void
+  onUpdate?: (id: string, data: Partial<Ritual>) => Promise<void>
+  onDelete?: (id: string) => void
   isPreferred?: boolean
   autoStart?: boolean
   className?: string
+  isEditable?: boolean
+  context?: 'home' | 'rituals' // New prop to differentiate context
 }
 
-export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, isPreferred, autoStart, className }: RitualCardProps) {
+export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, onUpdate, onDelete, isPreferred, autoStart, className, isEditable = false, context = 'rituals' }: RitualCardProps) {
   const [isActive, setIsActive] = useState(false)
   const [isCompleted, setIsCompleted] = useState(false)
   const [isSettingDefault, setIsSettingDefault] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [autoReturnCountdown, setAutoReturnCountdown] = useState(0)
+  const [editData, setEditData] = useState({
+    title: ritual.title,
+    instructions: ritual.instructions,
+    duration_seconds: ritual.duration_seconds?.toString() || '60'
+  })
   const { user } = useInstantAuth()
 
   const handleStart = () => {
@@ -62,6 +74,57 @@ export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, isPref
     }
   }
 
+  const handleEdit = () => {
+    setIsEditing(true)
+    setEditData({
+      title: ritual.title,
+      instructions: ritual.instructions,
+      duration_seconds: ritual.duration_seconds?.toString() || '60'
+    })
+  }
+
+  const handleSave = async () => {
+    if (!onUpdate) return
+    
+    try {
+      setIsSaving(true)
+      await onUpdate(ritual.id, {
+        title: editData.title,
+        instructions: editData.instructions,
+        duration_seconds: parseInt(editData.duration_seconds) || 60
+      })
+      setIsEditing(false)
+    } catch (error) {
+      console.error('Error updating ritual:', error)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleCancel = () => {
+    setIsEditing(false)
+    setEditData({
+      title: ritual.title,
+      instructions: ritual.instructions,
+      duration_seconds: ritual.duration_seconds?.toString() || '60'
+    })
+  }
+
+  const handleDelete = () => {
+    if (onDelete) {
+      onDelete(ritual.id)
+    }
+  }
+
+  // Update edit data when ritual prop changes
+  useEffect(() => {
+    setEditData({
+      title: ritual.title,
+      instructions: ritual.instructions,
+      duration_seconds: ritual.duration_seconds?.toString() || '60'
+    })
+  }, [ritual])
+
   // Auto-start the ritual if autoStart is true
   useEffect(() => {
     if (autoStart && !isActive && !isCompleted) {
@@ -69,20 +132,157 @@ export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, isPref
     }
   }, [autoStart])
 
+  // Auto-return logic for both home and rituals context
+  useEffect(() => {
+    if (isCompleted && autoReturnCountdown === 0) {
+      setAutoReturnCountdown(5)
+    }
+  }, [isCompleted])
+
+  useEffect(() => {
+    if (autoReturnCountdown > 0) {
+      const timer = setTimeout(() => {
+        if (autoReturnCountdown === 1) {
+          // Trigger return to home
+          handleReset()
+          // Call onComplete to trigger any parent logic
+          onComplete?.()
+        } else {
+          setAutoReturnCountdown(autoReturnCountdown - 1)
+        }
+      }, 1000)
+      return () => clearTimeout(timer)
+    }
+  }, [autoReturnCountdown])
+
+  if (isEditing) {
+    return (
+      <Card className={className}>
+        <CardHeader>
+          <CardTitle className="text-center">Edit Ritual</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Title
+              </label>
+              <input
+                type="text"
+                value={editData.title}
+                onChange={(e) => setEditData({ ...editData, title: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                placeholder="Ritual title"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Instructions
+              </label>
+              <textarea
+                value={editData.instructions}
+                onChange={(e) => setEditData({ ...editData, instructions: e.target.value })}
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                placeholder="Describe the steps for this ritual..."
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Duration (seconds)
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={editData.duration_seconds}
+                onChange={(e) => {
+                  const value = e.target.value
+                  const cappedValue = value === '' ? '' : Math.min(parseInt(value) || 1, 300).toString()
+                  setEditData({ ...editData, duration_seconds: cappedValue })
+                }}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                placeholder="60"
+              />
+            </div>
+
+            <div className="flex space-x-2">
+              <Button 
+                onClick={handleSave} 
+                variant="primary" 
+                size="sm"
+                disabled={isSaving}
+                className="flex-1"
+              >
+                {isSaving ? 'Saving...' : 'Save'}
+              </Button>
+              <Button 
+                onClick={handleCancel} 
+                variant="outline" 
+                size="sm"
+                className="flex-1"
+              >
+                Cancel
+              </Button>
+              {onDelete && (
+                <Button 
+                  onClick={handleDelete} 
+                  variant="ghost" 
+                  size="sm"
+                  className="text-red-600 hover:text-red-700"
+                >
+                  Delete
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
   if (isCompleted) {
     return (
       <Card className={className}>
         <CardContent className="text-center py-8">
-          <div className="text-6xl mb-4">✨</div>
-          <h3 className="text-xl font-semibold text-green-600 mb-2">
-            Nice work!
-          </h3>
-          <p className="text-gray-600 mb-6">
-            You just protected your boundaries and took care of yourself.
-          </p>
-          <Button onClick={handleReset} variant="outline">
-            Try Again
-          </Button>
+          {context === 'home' ? (
+            <>
+              <h3 className="text-xl font-semibold text-green-600 mb-2">
+                Great job!
+              </h3>
+              <p className="text-gray-600 mb-6">
+                You just protected your boundaries and took care of yourself.
+              </p>
+              {autoReturnCountdown > 0 ? (
+                <div className="text-sm text-gray-500 mb-4">
+                  Returning to home in {autoReturnCountdown} seconds...
+                </div>
+              ) : (
+                <Button onClick={handleReset} variant="outline">
+                  Return to Home
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              <h3 className="text-xl font-semibold text-green-600 mb-2">
+                Great job!
+              </h3>
+              <p className="text-gray-600 mb-6">
+                You just protected your boundaries and took care of yourself.
+              </p>
+              {autoReturnCountdown > 0 ? (
+                <div className="text-sm text-gray-500 mb-4">
+                  Returning to rituals in {autoReturnCountdown} seconds...
+                </div>
+              ) : (
+                <Button onClick={handleReset} variant="outline">
+                  Back to Rituals
+                </Button>
+              )}
+            </>
+          )}
         </CardContent>
       </Card>
     )
@@ -158,6 +358,30 @@ export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, isPref
             >
               {isSettingDefault ? 'Setting...' : `Set as Default ${ritual.kind === 'enter' ? 'Enter' : 'Exit'}`}
             </Button>
+          )}
+
+          {/* Show edit/delete buttons for editable rituals */}
+          {isEditable && (
+            <div className="flex space-x-2">
+              <Button 
+                onClick={handleEdit}
+                variant="outline"
+                size="sm"
+                className="flex-1"
+              >
+                Edit
+              </Button>
+              {onDelete && (
+                <Button 
+                  onClick={handleDelete}
+                  variant="ghost"
+                  size="sm"
+                  className="text-red-600 hover:text-red-700"
+                >
+                  Delete
+                </Button>
+              )}
+            </div>
           )}
         </div>
       </CardContent>

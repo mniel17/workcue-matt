@@ -53,8 +53,12 @@ export function useInstantAuth() {
       
       const { data: profileData, error } = await Promise.race([profilePromise, timeoutPromise]) as any
 
-      if (error) throw error
+      if (error) {
+        console.error('[Auth] Profile loading error:', error)
+        throw error
+      }
 
+      console.debug('[Auth] Profile loaded successfully:', profileData)
       setProfile(profileData)
       instantCache.set(cacheKeys.profile(userId), profileData)
       

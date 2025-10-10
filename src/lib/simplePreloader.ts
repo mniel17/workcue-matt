@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import { cacheKeys, preloadData } from './instantCache'
+import { instantCache, cacheKeys, preloadData } from './instantCache'
 
 // Simple preloaders that actually work
 export const simplePreloaders = {
@@ -114,6 +114,109 @@ export const simplePreloaders = {
     })
 
     console.log('Preloaded admin page data')
+  }
+  ,
+  '/app/organization': async (userId?: string) => {
+    if (!userId) return
+
+    // Preload organizations list
+    await preloadData(cacheKeys.organizations, async () => {
+      const { data: userRes } = await supabase.auth.getUser()
+      if (!userRes.user) return []
+
+      // Fetch profile to know role and current organization
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role, organization_id')
+        .eq('id', userRes.user.id)
+        .single()
+
+      // Load all orgs and filter client-side to match db.getOrganizations
+      const { data: allOrgs } = await supabase
+        .from('organizations')
+        .select('*')
+        .order('created_at', { ascending: false })
+
+      const orgs = allOrgs || []
+
+      if (profile?.role === 'org_owner') {
+        return orgs.filter(org => org.created_by === userRes.user.id)
+      }
+
+      if (profile?.organization_id) {
+        return orgs.filter(org => org.id === profile.organization_id)
+      }
+
+      return []
+    })
+
+    // If there is at least one org, warm members and analytics caches for the first
+    const organizations = instantCache.get<any[]>(cacheKeys.organizations)
+    const firstOrg = Array.isArray(organizations) && organizations.length > 0 ? organizations[0] : null
+    if (firstOrg?.id) {
+      await preloadData(cacheKeys.organizationMembers(firstOrg.id), async () => {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id, display_name, role, organization_role, created_at')
+          .eq('organization_id', firstOrg.id)
+          .order('created_at', { ascending: false })
+        if (error) throw error
+        return (data || []).map(profile => ({
+          user_id: profile.id,
+          display_name: profile.display_name,
+          role: profile.role,
+          organization_role: profile.organization_role,
+          joined_at: profile.created_at
+        }))
+      })
+
+      await preloadData(cacheKeys.organizationAnalytics(firstOrg.id), async () => {
+        // Minimal quick stats for last 7 days to match Organization quick overview
+        const sevenDaysAgo = new Date()
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+        const startDate = sevenDaysAgo.toISOString().split('T')[0]
+
+        const { data: members } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('organization_id', firstOrg.id)
+
+        if (!members || members.length === 0) {
+          return {
+            total_members: 0,
+            active_members_7d: 0,
+            total_transitions_7d: 0,
+            avg_transitions_per_member: 0
+          }
+        }
+
+        const memberIds = members.map(m => m.id)
+        const { data: transitions } = await supabase
+          .from('transitions')
+          .select('user_id, completed_at')
+          .in('user_id', memberIds)
+          .gte('completed_at', `${startDate}T00:00:00`)
+
+        const totalTransitions7d = transitions?.length || 0
+        const activeMembers7d = new Set(transitions?.map(t => t.user_id) || []).size
+        const avgTransitionsPerMember = activeMembers7d > 0 ? Math.round((totalTransitions7d / activeMembers7d) * 100) / 100 : 0
+
+        // Also need total members count
+        const { count: totalMembers } = await supabase
+          .from('profiles')
+          .select('*', { count: 'exact', head: true })
+          .eq('organization_id', firstOrg.id)
+
+        return {
+          total_members: totalMembers || 0,
+          active_members_7d: activeMembers7d,
+          total_transitions_7d: totalTransitions7d,
+          avg_transitions_per_member: avgTransitionsPerMember
+        }
+      })
+    }
+
+    console.log('Preloaded organization page data')
   }
 }
 

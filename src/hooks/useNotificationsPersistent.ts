@@ -64,7 +64,7 @@ export function useNotificationsPersistent(userId?: string) {
 
   const scheduleNotification = useCallback(async (
     title: string,
-    message: string,
+    _message: string,
     hour: number,
     minute: number,
     days: number[]
@@ -75,7 +75,6 @@ export function useNotificationsPersistent(userId?: string) {
       id: Date.now().toString(),
       user_id: userId,
       title,
-      message,
       hour,
       minute,
       days_of_week: days,

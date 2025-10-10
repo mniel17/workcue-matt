@@ -1,14 +1,24 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useInstantAuth } from '@/hooks/useInstantAuth'
-import { useInstantOrganizations, useOrganizationMembers, useOrganizationAnalytics as useBasicOrganizationAnalytics } from '@/hooks/useInstantOrganizations'
+import { useInstantOrganizations, useOrganizationMembers, useOrganizationAnalytics } from '@/hooks/useInstantOrganizations'
 import { Button } from '@/components/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/Card'
 import { OrganizationAnalytics } from '@/components/Analytics/OrganizationAnalytics'
+import { OrganizationPageSkeleton } from '@/components/Skeleton'
 import type { Organization } from '@/types'
 
+// Basic test
+console.log('Organization.tsx file loaded')
+;(window as any).DEBUG_ORG = true
+
 export function Organization() {
+  console.debug('[OrgPage] Organization component mounted')
   const { user, profile } = useInstantAuth()
+  console.debug('[OrgPage] User and profile loaded:', { userId: user?.id, profileRole: profile?.role })
+  
   const { organizations, loading: orgsLoading, createOrganization } = useInstantOrganizations()
+  console.debug('[OrgPage] Organizations loaded:', { count: organizations.length, loading: orgsLoading })
+  
   const [selectedOrg, setSelectedOrg] = useState<Organization | null>(null)
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [orgName, setOrgName] = useState('')
@@ -16,15 +26,31 @@ export function Organization() {
   const [message, setMessage] = useState('')
   const [activeTab, setActiveTab] = useState<'members' | 'analytics'>('members')
 
+  console.debug('[OrgPage] About to call useOrganizationMembers with selectedOrg:', selectedOrg?.id)
   const { 
     members, 
     loading: membersLoading, 
     removeMember 
   } = useOrganizationMembers(selectedOrg?.id || null)
+  console.debug('[OrgPage] Members loaded:', { count: members.length, loading: membersLoading })
 
+  console.debug('[OrgPage] About to call useOrganizationAnalytics with selectedOrg:', selectedOrg?.id)
   const { 
     analytics
-  } = useBasicOrganizationAnalytics(selectedOrg?.id || null)
+  } = useOrganizationAnalytics(selectedOrg?.id || null)
+  console.debug('[OrgPage] Analytics loaded:', analytics)
+
+  // Debug logging
+  console.debug('[OrgPage] Selected org:', selectedOrg?.id, selectedOrg?.name)
+  console.debug('[OrgPage] Analytics data:', analytics)
+
+  // Auto-select the first organization when organizations load
+  useEffect(() => {
+    if (!selectedOrg && organizations.length > 0) {
+      setSelectedOrg(organizations[0])
+      console.debug('[OrgPage] Auto-selected first organization:', organizations[0]?.id)
+    }
+  }, [organizations, selectedOrg])
 
   const handleCreateOrganization = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -34,11 +60,17 @@ export function Organization() {
     setMessage('')
 
     try {
+      console.debug('[OrgPage] Submitting create organization', { orgName })
       const result = await createOrganization(orgName.trim())
+      console.debug('[OrgPage] Create organization result', result)
       setMessage(`Organization created successfully! Code: ${result.organization_code}`)
       setOrgName('')
       setShowCreateForm(false)
-      setSelectedOrg(organizations.find(org => org.id === result.organization_id) || null)
+      const justCreated = organizations.find(org => org.id === result.organization_id) || null
+      if (!justCreated) {
+        console.warn('[OrgPage] Newly created org not found in current organizations list; will rely on refresh')
+      }
+      setSelectedOrg(justCreated)
     } catch (error) {
       console.error('Error creating organization:', error)
       setMessage('Failed to create organization. Please try again.')
@@ -65,14 +97,7 @@ export function Organization() {
   }
 
   if (orgsLoading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading organizations...</p>
-        </div>
-      </div>
-    )
+    return <OrganizationPageSkeleton />
   }
 
   return (

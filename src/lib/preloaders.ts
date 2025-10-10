@@ -35,6 +35,12 @@ export const preloaders = {
     if (preloader) {
       await preloader(userId)
     }
+  },
+  '/app/organization': async (userId?: string) => {
+    const preloader = getDataPreloader('/app/organization')
+    if (preloader) {
+      await preloader(userId)
+    }
   }
 }
 

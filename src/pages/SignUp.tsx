@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useInstantAuth } from '@/hooks/useInstantAuth'
 import { Button } from '@/components/Button'
@@ -10,10 +10,16 @@ export function SignUp() {
   const [displayName, setDisplayName] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState(false)
   
-  const { signUp } = useInstantAuth()
+  const { signUp, user } = useInstantAuth()
   const navigate = useNavigate()
+
+  // Redirect to dashboard if user becomes authenticated
+  useEffect(() => {
+    if (user) {
+      navigate('/app/home', { replace: true })
+    }
+  }, [user, navigate])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -21,46 +27,22 @@ export function SignUp() {
     setError('')
 
     try {
-      const { error } = await signUp(email, password, displayName)
+      const { data, error } = await signUp(email, password, displayName)
       if (error) {
         setError(error.message)
       } else {
-        setSuccess(true)
-        // Redirect to sign in after a short delay
-        setTimeout(() => {
-          navigate('/signin')
-        }, 2000)
+        // Check if the user was immediately logged in (no email confirmation required)
+        if (data.user && !data.user.email_confirmed_at) {
+          // Email confirmation required - show message but don't redirect
+          setError('Please check your email to confirm your account, then you\'ll be automatically logged in.')
+        }
+        // If user is immediately authenticated, the useEffect above will handle the redirect
       }
     } catch (err) {
       setError('An unexpected error occurred')
     } finally {
       setLoading(false)
     }
-  }
-
-  if (success) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md w-full">
-          <Card>
-            <CardContent className="text-center py-12">
-              <div className="text-6xl mb-4">✨</div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-4">
-                Account Created!
-              </h2>
-              <p className="text-gray-600 mb-6">
-                Please check your email to confirm your account, then sign in.
-              </p>
-              <Link to="/signin">
-                <Button size="lg">
-                  Go to Sign In
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    )
   }
 
   return (

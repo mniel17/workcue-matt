@@ -138,6 +138,17 @@ export const pwa = {
 export function initializePWA() {
   console.log('Initializing PWA features...')
   
+  // Register service worker for background notifications
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js')
+      .then((registration) => {
+        console.log('Service Worker registered successfully:', registration)
+      })
+      .catch((error) => {
+        console.error('Service Worker registration failed:', error)
+      })
+  }
+  
   // Listen for beforeinstallprompt event
   window.addEventListener('beforeinstallprompt', (e) => {
     console.log('beforeinstallprompt event received')

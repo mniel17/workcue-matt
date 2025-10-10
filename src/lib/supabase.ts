@@ -43,11 +43,34 @@ export const db = {
     return data
   },
 
+  async updatePushSubscription(userId: string, subscription: any) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ 
+        push_subscription: subscription,
+        updated_at: new Date().toISOString() 
+      })
+      .eq('id', userId)
+      .select()
+      .single()
+    
+    if (error) throw error
+    return data
+  },
+
   async setPreferredRitual(ritualKind: 'enter' | 'exit', ritualId: string) {
-    const { error } = await supabase.rpc('set_preferred_ritual', {
-      ritual_kind: ritualKind,
-      ritual_id: ritualId
-    })
+    const { data: user } = await supabase.auth.getUser()
+    if (!user.user) throw new Error('Not authenticated')
+
+    const updateField = ritualKind === 'enter' ? 'preferred_enter_ritual_id' : 'preferred_exit_ritual_id'
+    
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        [updateField]: ritualId,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', user.user.id)
     
     if (error) throw error
   },
@@ -103,13 +126,20 @@ export const db = {
 
   // Transitions
   async createTransition(transition: Omit<Transition, 'id'>) {
+    console.debug('[DB] Creating transition:', transition)
+    
     const { data, error } = await supabase
       .from('transitions')
       .insert(transition)
       .select()
       .single()
     
-    if (error) throw error
+    if (error) {
+      console.error('[DB] Error creating transition:', error)
+      throw error
+    }
+    
+    console.debug('[DB] Transition created successfully:', data)
     return data
   },
 
@@ -173,77 +203,310 @@ export const db = {
     if (error) throw error
   },
 
-  // Admin functions
+  // Admin functions - simple frontend queries instead of RPCs
   async getActiveUsers(daysBack = 7) {
-    const { data, error } = await supabase.rpc('get_active_users', { days_back: daysBack })
+    const cutoffDate = new Date()
+    cutoffDate.setDate(cutoffDate.getDate() - daysBack)
+    
+    const { data, error } = await supabase
+      .from('transitions')
+      .select('user_id')
+      .gte('completed_at', cutoffDate.toISOString())
+    
     if (error) throw error
-    return data[0]
+    
+    const uniqueUsers = new Set(data?.map(t => t.user_id) || [])
+    return { active_users: uniqueUsers.size }
   },
 
   async getTransitionsPerDay(daysBack = 14) {
-    const { data, error } = await supabase.rpc('get_transitions_per_day', { days_back: daysBack })
+    if (daysBack <= 0) return []
+    
+    const cutoffDate = new Date()
+    cutoffDate.setDate(cutoffDate.getDate() - daysBack)
+    
+    const { data, error } = await supabase
+      .from('transitions')
+      .select('completed_at')
+      .gte('completed_at', cutoffDate.toISOString())
+      .order('completed_at', { ascending: true })
+    
     if (error) throw error
-    return data
+    
+    // Group by date
+    const dailyCounts = new Map()
+    data?.forEach(t => {
+      const date = new Date(t.completed_at).toISOString().split('T')[0]
+      dailyCounts.set(date, (dailyCounts.get(date) || 0) + 1)
+    })
+    
+    // Convert to array format expected by charts
+    return Array.from(dailyCounts.entries()).map(([date, count]) => ({
+      date,
+      transitions: count
+    }))
   },
 
   async getAvgTransitionsPerUser(daysBack = 7) {
-    const { data, error } = await supabase.rpc('get_avg_transitions_per_user', { days_back: daysBack })
+    const cutoffDate = new Date()
+    cutoffDate.setDate(cutoffDate.getDate() - daysBack)
+    
+    const { data, error } = await supabase
+      .from('transitions')
+      .select('user_id')
+      .gte('completed_at', cutoffDate.toISOString())
+    
     if (error) throw error
-    return data[0]
+    
+    const uniqueUsers = new Set(data?.map(t => t.user_id) || [])
+    const totalTransitions = data?.length || 0
+    const avgTransitions = uniqueUsers.size > 0 ? 
+      Math.round((totalTransitions / uniqueUsers.size) * 100) / 100 : 0
+    
+    return { avg_transitions: avgTransitions }
   },
 
   async getRetentionData() {
-    const { data, error } = await supabase.rpc('get_retention_data')
+    // Get users active in last 30 days
+    const thirtyDaysAgo = new Date()
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+    
+    const sevenDaysAgo = new Date()
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+    
+    const { data: allActivity, error } = await supabase
+      .from('transitions')
+      .select('user_id, completed_at')
+      .gte('completed_at', thirtyDaysAgo.toISOString())
+    
     if (error) throw error
-    return data[0]
+    
+    // Group by user
+    const userActivity = new Map()
+    allActivity?.forEach(t => {
+      if (!userActivity.has(t.user_id)) {
+        userActivity.set(t.user_id, { count: 0, lastActivity: null })
+      }
+      const activity = userActivity.get(t.user_id)
+      activity.count++
+      const activityDate = new Date(t.completed_at)
+      if (!activity.lastActivity || activityDate > activity.lastActivity) {
+        activity.lastActivity = activityDate
+      }
+    })
+    
+    // Count retained users (active in last 7 days with 3+ transitions)
+    let retainedUsers = 0
+    userActivity.forEach(activity => {
+      if (activity.lastActivity >= sevenDaysAgo && activity.count >= 3) {
+        retainedUsers++
+      }
+    })
+    
+    const totalUsers = userActivity.size
+    const retentionRate = totalUsers > 0 ? 
+      Math.round((retainedUsers / totalUsers) * 100 * 100) / 100 : 0
+    
+    return { retention_rate: retentionRate }
   },
 
   // Organization functions
   async createOrganization(name: string) {
-    const { data, error } = await supabase.rpc('create_organization', { org_name: name })
+    // Generate a random 6-character code
+    const generateCode = () => {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+      let result = ''
+      for (let i = 0; i < 6; i++) {
+        result += chars.charAt(Math.floor(Math.random() * chars.length))
+      }
+      return result
+    }
+
+    // Keep trying until we get a unique code
+    let code = generateCode()
+    let attempts = 0
+    while (attempts < 10) {
+      const { data: existing } = await supabase
+        .from('organizations')
+        .select('id')
+        .eq('code', code)
+        .single()
+      
+      if (!existing) break
+      code = generateCode()
+      attempts++
+    }
+
+    if (attempts >= 10) {
+      throw new Error('Failed to generate unique organization code')
+    }
+
+    // Create the organization
+    const { data, error } = await supabase
+      .from('organizations')
+      .insert({
+        name,
+        code,
+        created_by: (await supabase.auth.getUser()).data.user?.id,
+        supervisor_id: (await supabase.auth.getUser()).data.user?.id
+      })
+      .select()
+      .single()
+
     if (error) throw error
-    return data[0]
+    
+    return {
+      organization_id: data.id,
+      organization_code: data.code
+    }
   },
 
   async joinOrganization(code: string) {
-    const { data, error } = await supabase.rpc('join_organization', { org_code: code })
-    if (error) throw error
-    const row = data?.[0] || {}
-    // Normalize across legacy and new function return shapes
-    if (typeof row.success === 'boolean') {
-      return row
+    const { data: user } = await supabase.auth.getUser()
+    if (!user.user) throw new Error('Not authenticated')
+
+    // Find the organization by code
+    const { data: org, error: orgError } = await supabase
+      .from('organizations')
+      .select('id, name')
+      .eq('code', code)
+      .single()
+
+    if (orgError || !org) {
+      return { success: false, message: 'Organization code not found' }
     }
-    if (row.organization_id) {
-      return { success: true, organization_id: row.organization_id, organization_name: row.organization_name }
+
+    // Check if user is already a member of this organization
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('organization_id')
+      .eq('id', user.user.id)
+      .single()
+
+    if (profile?.organization_id === org.id) {
+      return { success: false, message: 'You are already a member of this organization' }
     }
-    return { success: false, message: 'Failed to join organization' }
+
+    // Join the organization by updating the user's profile
+    const { error: updateError } = await supabase
+      .from('profiles')
+      .update({
+        organization_id: org.id,
+        organization_role: 'member',
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', user.user.id)
+
+    if (updateError) {
+      console.error('Error updating profile:', updateError)
+      return { success: false, message: 'Failed to join organization' }
+    }
+
+    return {
+      success: true,
+      organization_id: org.id,
+      organization_name: org.name
+    }
   },
 
   async getOrganizations() {
+    console.debug('[DB] Fetching organizations (simple approach)')
+    const { data: user } = await supabase.auth.getUser()
+    if (!user.user) throw new Error('Not authenticated')
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role, organization_id')
+      .eq('id', user.user.id)
+      .single()
+
+    if (!profile) throw new Error('Profile not found')
+
+    console.debug('[DB] User profile', { role: profile.role, organization_id: profile.organization_id })
+
+    // Just fetch ALL organizations - no complex filtering
     const { data, error } = await supabase
       .from('organizations')
       .select('*')
       .order('created_at', { ascending: false })
     
-    if (error) throw error
-    return data || []
+    if (error) {
+      console.error('[DB] Error fetching organizations:', error)
+      throw error
+    }
+    
+    const allOrgs = data || []
+    console.debug('[DB] All organizations fetched from DB', { count: allOrgs.length })
+
+    // Filter client-side based on user role
+    let result: typeof allOrgs = []
+    
+    if (profile.role === 'org_owner') {
+      // Org owners see organizations they created
+      result = allOrgs.filter(org => org.created_by === user.user.id)
+      console.debug('[DB] Filtered for org_owner by created_by', { count: result.length })
+    } else if (profile.organization_id) {
+      // Regular users see the org they're a member of
+      result = allOrgs.filter(org => org.id === profile.organization_id)
+      console.debug('[DB] Filtered for regular user by organization_id', { count: result.length })
+    } else {
+      // No org access
+      result = []
+      console.debug('[DB] User has no org access')
+    }
+    
+    console.debug('[DB] Final result', { 
+      count: result.length, 
+      result: result.map(org => ({ id: org.id, name: org.name, created_by: org.created_by }))
+    })
+    return result
   },
 
   async getOrganizationMembers(organizationId: string) {
-    const { data, error } = await supabase.rpc('get_organization_members', { 
-      org_id: organizationId 
-    })
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, display_name, role, organization_role, created_at')
+      .eq('organization_id', organizationId)
+      .order('created_at', { ascending: false })
     
     if (error) throw error
-    return data
+    
+    // Transform to match expected format
+    return data?.map(profile => ({
+      user_id: profile.id,
+      display_name: profile.display_name,
+      role: profile.role,
+      organization_role: profile.organization_role,
+      joined_at: profile.created_at
+    })) || []
   },
 
   async getOrganizationAnalytics(organizationId: string): Promise<OrganizationAnalytics> {
+    console.log('[DB] ========== getOrganizationAnalytics START ==========')
+    console.log('[DB] Getting organization analytics for organizationId:', organizationId)
+    
     // Get total members
-    const { count: totalMembers } = await supabase
+    const { count: totalMembers, error: countError } = await supabase
       .from('profiles')
       .select('*', { count: 'exact', head: true })
       .eq('organization_id', organizationId)
+
+    if (countError) {
+      console.log('[DB] Error getting member count:', countError)
+    }
+    console.log('[DB] Total members count:', totalMembers)
+
+    // Also get the actual profiles to see what's there
+    const { data: allProfiles, error: allProfilesError } = await supabase
+      .from('profiles')
+      .select('id, display_name, organization_id, role, organization_role')
+      .limit(10)
+
+    if (allProfilesError) {
+      console.log('[DB] Error getting all profiles:', allProfilesError)
+    } else {
+      console.log('[DB] Sample of all profiles in database:', allProfiles)
+    }
 
     // Get last 7 days data
     const sevenDaysAgo = new Date()
@@ -253,10 +516,13 @@ export const db = {
     // Get organization members
     const { data: members } = await supabase
       .from('profiles')
-      .select('id')
+      .select('id, display_name, organization_id')
       .eq('organization_id', organizationId)
 
+    console.debug('[DB] Organization members:', members?.length || 0, members)
+
     if (!members || members.length === 0) {
+      console.debug('[DB] No members found, returning zero analytics')
       return {
         total_members: 0,
         active_members_7d: 0,
@@ -266,24 +532,46 @@ export const db = {
     }
 
     const memberIds = members.map(m => m.id)
+    console.debug('[DB] Member IDs:', memberIds)
 
-    // Get transitions in last 7 days
-    const { data: transitions } = await supabase
+    // Get ALL transitions for debugging
+    const { data: allTransitions } = await supabase
       .from('transitions')
-      .select('user_id, kind')
+      .select('user_id, kind, completed_at')
+      .order('completed_at', { ascending: false })
+      .limit(10)
+
+    console.debug('[DB] Recent transitions (all users):', allTransitions)
+
+    // Get transitions in last 7 days for org members
+    const { data: transitions, error: transitionsError } = await supabase
+      .from('transitions')
+      .select('user_id, kind, completed_at')
       .in('user_id', memberIds)
       .gte('completed_at', `${startDate}T00:00:00`)
+
+    if (transitionsError) {
+      console.error('[DB] Error fetching transitions:', transitionsError)
+      throw transitionsError
+    }
+
+    console.debug('[DB] Org member transitions found:', transitions?.length || 0, 'since', startDate)
+    console.debug('[DB] Org member transitions:', transitions)
 
     const totalTransitions7d = transitions?.length || 0
     const activeMembers7d = new Set(transitions?.map(t => t.user_id) || []).size
     const avgTransitionsPerMember = activeMembers7d > 0 ? Math.round((totalTransitions7d / activeMembers7d) * 100) / 100 : 0
 
-    return {
+    const result = {
       total_members: totalMembers || 0,
       active_members_7d: activeMembers7d,
       total_transitions_7d: totalTransitions7d,
       avg_transitions_per_member: avgTransitionsPerMember
     }
+
+    console.log('[DB] Organization analytics result:', result)
+    console.log('[DB] ========== getOrganizationAnalytics END ==========')
+    return result
   },
 
   async getMemberAnalytics(_organizationId: string, memberId: string): Promise<MemberAnalytics> {
@@ -331,10 +619,13 @@ export const db = {
   },
 
   async updateMemberRole(_organizationId: string, memberId: string, role: 'admin' | 'supervisor' | 'member' | 'owner') {
-    const { error } = await supabase.rpc('update_organization_role', {
-      user_id: memberId,
-      new_role: role
-    })
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        organization_role: role,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', memberId)
     
     if (error) throw error
   },
@@ -371,25 +662,19 @@ export const db = {
 
   // User management functions (admin only)
   async getAllUsers() {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .order('created_at', { ascending: false })
-    
+    const { data, error } = await supabase.rpc('get_all_users_admin')
     if (error) throw error
     return data
   },
 
   async updateUserRole(userId: string, role: 'default' | 'admin' | 'org_owner') {
-    const { data, error } = await supabase
-      .from('profiles')
-      .update({ role, updated_at: new Date().toISOString() })
-      .eq('id', userId)
-      .select()
-      .single()
+    const { data, error } = await supabase.rpc('update_user_role_admin', {
+      target_user_id: userId,
+      new_role: role
+    })
     
     if (error) throw error
-    return data
+    return data[0]
   },
 
   // Enhanced analytics functions - using direct queries instead of RPC

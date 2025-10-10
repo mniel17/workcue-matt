@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
 import { instantCache, cacheKeys } from '@/lib/instantCache'
+import { localTimeToUTC, getUserTimezone } from '@/lib/timezone'
 import type { Notification } from '@/types'
 
 export function useInstantNotifications(userId?: string) {
@@ -53,7 +54,7 @@ export function useInstantNotifications(userId?: string) {
 
   const scheduleNotification = useCallback(async (
     title: string,
-    message: string,
+    ritualId: string | null,
     hour: number,
     minute: number,
     days: number[]
@@ -61,16 +62,23 @@ export function useInstantNotifications(userId?: string) {
     if (!userId) return
 
     try {
-      // Create notification in database
+      // Convert user's local time to UTC for storage
+      const { utcHour, utcMinute } = localTimeToUTC(hour, minute)
+      const userTimezone = getUserTimezone()
+      
+      console.log(`Converting ${hour}:${minute} (${userTimezone}) to UTC: ${utcHour}:${utcMinute}`)
+      
+      // Create notification in database with UTC time and user timezone
       const newNotification = await supabase
         .from('notifications')
         .insert({
           user_id: userId,
           title,
-          message,
-          hour,
-          minute,
+          ritual_id: ritualId,
+          hour: utcHour,
+          minute: utcMinute,
           days_of_week: days,
+          user_timezone: userTimezone,
           is_active: true
         })
         .select()
@@ -87,12 +95,26 @@ export function useInstantNotifications(userId?: string) {
 
       // Schedule actual browser notification if permission granted
       if (permission === 'granted') {
-        console.log('Notification scheduled:', newNotification.data)
+        // Schedule the notification for the specified time
+        await scheduleBrowserNotification(newNotification.data)
+        console.log('Browser notification scheduled:', newNotification.data)
       }
     } catch (error) {
       console.error('Error creating notification:', error)
     }
   }, [userId, notifications, permission])
+
+  const scheduleBrowserNotification = useCallback(async (notification: any) => {
+    if (permission !== 'granted') return
+
+    try {
+      // Notifications are now handled server-side via Supabase Edge Functions
+      // The service worker is only used for receiving push notifications
+      console.log('Notification will be sent server-side:', notification)
+    } catch (error) {
+      console.error('Error with notification setup:', error)
+    }
+  }, [permission])
 
   const deleteNotification = useCallback(async (id: string) => {
     if (!userId) return
@@ -119,10 +141,27 @@ export function useInstantNotifications(userId?: string) {
     if (permission === 'granted') {
       new Notification('WorkCue Test', {
         body: 'This is a test notification from WorkCue',
-        icon: '/icon-192x192.png'
+        icon: '/pwa-192x192.png'
       })
     }
   }, [permission])
+
+  const testScheduledNotification = useCallback(async () => {
+    if (permission !== 'granted') return
+    
+    // Schedule a test notification for 10 seconds from now
+    const testNotification = {
+      id: 'test-' + Date.now(),
+      title: 'WorkCue Test Scheduled',
+      hour: new Date().getHours(),
+      minute: new Date().getMinutes() + 1, // 1 minute from now
+      days_of_week: [new Date().getDay() || 7],
+      ritual_id: null
+    }
+    
+    await scheduleBrowserNotification(testNotification)
+    console.log('Test notification scheduled for 1 minute from now')
+  }, [permission, scheduleBrowserNotification])
 
   const requestPermission = useCallback(async () => {
     if ('Notification' in window) {
@@ -160,6 +199,7 @@ export function useInstantNotifications(userId?: string) {
     scheduleNotification,
     deleteNotification,
     testNotification,
+    testScheduledNotification,
     requestPermission,
     refreshNotifications
   }

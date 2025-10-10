@@ -12,6 +12,7 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   const { user, profile, signOut } = useInstantAuth()
+  console.debug('[Layout] Current user profile:', { role: profile?.role, organization_role: profile?.organization_role, organization_id: profile?.organization_id })
   const location = useLocation()
   const navigate = useNavigate()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -132,8 +133,9 @@ export function Layout({ children }: LayoutProps) {
                 }`}
                 delay={50}
               >
-                Rituals
+                Guided Transitions
               </PreloadLink>
+              {/* Temporarily hidden for build
               <PreloadLink
                 to="/app/notify"
                 className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -145,6 +147,7 @@ export function Layout({ children }: LayoutProps) {
               >
                 Reminders
               </PreloadLink>
+              */}
               <PreloadLink
                 to="/app/profile"
                 className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -278,8 +281,9 @@ export function Layout({ children }: LayoutProps) {
                 delay={50}
                 onClick={() => setMobileMenuOpen(false)}
               >
-                Rituals
+                Guided Transitions
               </PreloadLink>
+              {/* Temporarily hidden for build
               <PreloadLink
                 to="/app/notify"
                 className={`block px-4 py-3 rounded-md text-base font-medium transition-colors ${
@@ -292,6 +296,7 @@ export function Layout({ children }: LayoutProps) {
               >
                 Reminders
               </PreloadLink>
+              */}
               <PreloadLink
                 to="/app/profile"
                 className={`block px-4 py-3 rounded-md text-base font-medium transition-colors ${

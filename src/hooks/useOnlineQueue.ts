@@ -50,7 +50,12 @@ export function useOnlineQueue(userId?: string) {
   }
 
   const queueTransition = async (transition: Omit<Transition, 'id'>) => {
-    if (!userId) return { error: new Error('No user ID') }
+    console.debug('[Queue] queueTransition called with:', transition)
+    
+    if (!userId) {
+      console.error('[Queue] No user ID provided')
+      return { error: new Error('No user ID') }
+    }
 
     const queuedTransition: QueuedTransition = {
       id: crypto.randomUUID(),
@@ -58,40 +63,54 @@ export function useOnlineQueue(userId?: string) {
       synced: false
     }
 
+    console.debug('[Queue] Created queued transition:', queuedTransition)
+
     try {
       const updated = [...queuedTransitions, queuedTransition]
       await saveQueuedTransitions(updated)
+      console.debug('[Queue] Saved to local storage')
 
       // If online, try to sync immediately
       if (isOnline) {
+        console.debug('[Queue] Online, syncing immediately')
         await syncTransition(queuedTransition)
+      } else {
+        console.debug('[Queue] Offline, will sync later')
       }
 
       return { data: queuedTransition, error: null }
     } catch (error) {
+      console.error('[Queue] Error in queueTransition:', error)
       return { data: null, error }
     }
   }
 
   const syncTransition = async (queuedTransition: QueuedTransition) => {
+    console.debug('[Queue] syncTransition called with:', queuedTransition)
+    
     try {
       const { user_id, ritual_id, kind, completed_at } = queuedTransition
-      await db.createTransition({
+      const transitionData = {
         user_id,
         ritual_id,
         kind,
         completed_at
-      })
+      }
+      
+      console.debug('[Queue] Calling db.createTransition with:', transitionData)
+      const result = await db.createTransition(transitionData)
+      console.debug('[Queue] db.createTransition returned:', result)
 
       // Mark as synced
       const updated = queuedTransitions.map(t => 
         t.id === queuedTransition.id ? { ...t, synced: true } : t
       )
       await saveQueuedTransitions(updated)
+      console.debug('[Queue] Marked transition as synced')
 
       return { error: null }
     } catch (error) {
-      console.error('Error syncing transition:', error)
+      console.error('[Queue] Error syncing transition:', error)
       return { error }
     }
   }

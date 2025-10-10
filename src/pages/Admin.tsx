@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useInstantAuth } from '@/hooks/useInstantAuth'
-import { db } from '@/lib/supabase'
+import { db, supabase } from '@/lib/supabase'
 import { Button } from '@/components/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/Card'
 import { SimpleChart } from '@/components/Charts/SimpleChart'
@@ -33,11 +33,30 @@ export function Admin() {
         db.getRetentionData()
       ])
 
+      // Get total users count separately
+      const { data: totalUsersData } = await supabase
+        .from('profiles')
+        .select('id', { count: 'exact' })
+      
+      const totalUsers = totalUsersData?.length || 0
+
       setMetrics({
-        activeUsers,
-        transitionsPerDay,
+        activeUsers: {
+          active_users: activeUsers.active_users,
+          total_users: totalUsers
+        },
+        transitionsPerDay: transitionsPerDay.map(day => ({
+          date: day.date,
+          enter_count: 0, // Not available in current implementation
+          exit_count: 0,  // Not available in current implementation
+          total_count: day.transitions
+        })),
         avgTransitions,
-        retention
+        retention: {
+          current_week_users: 0, // Not available in current implementation
+          previous_week_users: 0, // Not available in current implementation
+          retention_rate: retention.retention_rate
+        }
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load metrics')

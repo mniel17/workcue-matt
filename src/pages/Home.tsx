@@ -76,25 +76,41 @@ export function Home() {
 
   const handleRitualSelect = (ritual: any) => {
     setSelectedRitual(ritual)
-    // Automatically start the ritual when selected
+    // Automatically start the transition when selected
     console.log('Ritual started:', ritual.title)
   }
 
   const handleRitualStart = () => {
-    console.log('Ritual started:', selectedRitual?.title)
+    console.log('Transition started:', selectedRitual?.title)
   }
 
   const handleRitualComplete = async () => {
-    if (!user || !selectedRitual) return
+    console.debug('[Home] handleTransitionComplete called')
+    
+    if (!user || !selectedRitual) {
+      console.error('[Home] Missing user or selectedRitual:', { user: !!user, selectedRitual: !!selectedRitual })
+      return
+    }
+
+    const transitionData = {
+      user_id: user.id,
+      ritual_id: selectedRitual.id,
+      kind: selectedKind!,
+      completed_at: new Date().toISOString()
+    }
+
+    console.debug('[Home] About to queue transition record:', transitionData)
 
     try {
-      await queueTransition({
-        user_id: user.id,
-        ritual_id: selectedRitual.id,
-        kind: selectedKind!,
-        completed_at: new Date().toISOString()
-      })
-      console.log('Transition logged successfully')
+      const result = await queueTransition(transitionData)
+      console.debug('[Home] queueTransition result:', result)
+      console.log('Transition completed and logged successfully')
+      
+      // Auto-return to home after a short delay
+      setTimeout(() => {
+        setSelectedKind(null)
+        setSelectedRitual(null)
+      }, 100)
     } catch (error) {
       console.error('Error logging transition:', error)
     }
@@ -126,7 +142,7 @@ export function Home() {
               ← Back to Home
             </Button>
             <h1 className="text-2xl font-bold text-gray-900 text-center">
-              {selectedKind === 'enter' ? 'Enter Mode' : 'Exit Mode'}
+              {selectedKind === 'enter' ? 'Enter Transition' : 'Exit Transition'}
             </h1>
           </div>
           
@@ -137,6 +153,7 @@ export function Home() {
             onSetAsDefault={handleSetAsDefault}
             isPreferred={selectedRitual?.id === getPreferredRitual(selectedKind, profile)?.id}
             autoStart={true}
+            context="home"
           />
         </div>
       </div>
@@ -154,10 +171,10 @@ export function Home() {
               ← Back to Home
             </Button>
             <h1 className="text-2xl font-bold text-gray-900 text-center">
-              Choose Your {selectedKind === 'enter' ? 'Enter' : 'Exit'} Ritual
+              Choose Your {selectedKind === 'enter' ? 'Enter' : 'Exit'} Transition
             </h1>
             <p className="text-gray-600 text-center mt-2">
-              Select a ritual to begin your transition
+              Select a guided transition to begin
             </p>
           </div>
           
@@ -182,21 +199,15 @@ export function Home() {
     <div className="h-[calc(100vh-4rem)] bg-gray-50 flex flex-col">
       <div className="max-w-md mx-auto px-4 py-8 flex-1 flex flex-col justify-center">
 
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            WorkCue
-          </h1>
-        </div>
-
         <div className="space-y-6">
-          {/* Enter Mode */}
+          {/* Enter Transition */}
           <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 active:scale-[0.98] min-h-[120px] flex items-center" onClick={() => handleModeSelect('enter')}>
             <CardContent className="text-center py-8 w-full">
               <h2 className="text-2xl font-bold text-green-600 mb-2">
-                Enter Mode
+                Enter Transition
               </h2>
               <p className="text-gray-600 mb-4">
-                Prepare yourself for your shift with intention and focus.
+                Prepare for clinical work with intention and focus.
               </p>
               <div className="text-sm text-gray-500">
                 {enterRituals.length > 0 
@@ -207,11 +218,11 @@ export function Home() {
             </CardContent>
           </Card>
 
-          {/* Exit Mode */}
+          {/* Exit Transition */}
           <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 active:scale-[0.98] min-h-[120px] flex items-center" onClick={() => handleModeSelect('exit')}>
             <CardContent className="text-center py-8 w-full">
               <h2 className="text-2xl font-bold text-orange-600 mb-2">
-                Exit Mode
+                Exit Transition
               </h2>
               <p className="text-gray-600 mb-4">
                 Decompress and transition out of your professional role.
@@ -224,13 +235,6 @@ export function Home() {
               </div>
             </CardContent>
           </Card>
-        </div>
-
-        {/* Quick Stats */}
-        <div className="mt-8 text-center">
-          <p className="text-sm text-gray-500">
-            Tap a mode above to begin your transition ritual
-          </p>
         </div>
       </div>
     </div>

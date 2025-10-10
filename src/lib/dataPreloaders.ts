@@ -148,6 +148,77 @@ export const dataPreloaders = {
     } catch (error) {
       console.error('Failed to preload admin page data:', error)
     }
+  },
+  '/app/organization': async (userId?: string) => {
+    if (!userId) return
+    try {
+      console.log('Preloading organization page data...')
+
+      // Load profile to know role and org id
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role, organization_id')
+        .eq('id', userId)
+        .single()
+
+      // Load organizations
+      const { data: allOrgs } = await supabase
+        .from('organizations')
+        .select('*')
+        .order('created_at', { ascending: false })
+
+      const orgs = allOrgs || []
+      let filtered: any[] = []
+      if (profile?.role === 'org_owner') {
+        filtered = orgs.filter(org => org.created_by === userId)
+      } else if (profile?.organization_id) {
+        filtered = orgs.filter(org => org.id === profile.organization_id)
+      }
+
+      localStorage.setItem('organizations', JSON.stringify(filtered))
+
+      // Warm quick analytics for first org
+      const firstOrg = filtered[0]
+      if (firstOrg?.id) {
+        const sevenDaysAgo = new Date()
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+        const startDate = sevenDaysAgo.toISOString().split('T')[0]
+
+        const { data: members } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('organization_id', firstOrg.id)
+
+        if (members && members.length > 0) {
+          const memberIds = members.map(m => m.id)
+          const { data: transitions } = await supabase
+            .from('transitions')
+            .select('user_id, completed_at')
+            .in('user_id', memberIds)
+            .gte('completed_at', `${startDate}T00:00:00`)
+
+          const totalTransitions7d = transitions?.length || 0
+          const activeMembers7d = new Set(transitions?.map(t => t.user_id) || []).size
+          const avgTransitionsPerMember = activeMembers7d > 0 ? Math.round((totalTransitions7d / activeMembers7d) * 100) / 100 : 0
+
+          const { count: totalMembers } = await supabase
+            .from('profiles')
+            .select('*', { count: 'exact', head: true })
+            .eq('organization_id', firstOrg.id)
+
+          localStorage.setItem(`org_analytics_${firstOrg.id}`, JSON.stringify({
+            total_members: totalMembers || 0,
+            active_members_7d: activeMembers7d,
+            total_transitions_7d: totalTransitions7d,
+            avg_transitions_per_member: avgTransitionsPerMember
+          }))
+        }
+      }
+
+      console.log('Preloaded organization page data')
+    } catch (error) {
+      console.error('Failed to preload organization page data:', error)
+    }
   }
 }
 

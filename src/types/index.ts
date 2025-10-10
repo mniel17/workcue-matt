@@ -14,6 +14,13 @@ export interface Profile {
   preferred_exit_ritual_id?: string
   organization_id?: string
   organization_role?: 'admin' | 'supervisor' | 'member' | 'owner'
+  push_subscription?: {
+    endpoint: string
+    keys: {
+      p256dh: string
+      auth: string
+    }
+  } | null
   created_at: string
   updated_at: string
 }
@@ -42,7 +49,7 @@ export interface Notification {
   id: string
   user_id: string
   title: string
-  message: string
+  ritual_id?: string
   hour?: number
   minute?: number
   days_of_week: number[]

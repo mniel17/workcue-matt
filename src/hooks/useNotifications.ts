@@ -76,7 +76,6 @@ export function useNotifications(userId?: string) {
     const { data, error } = await createNotification({
       user_id: userId,
       title,
-      message,
       hour,
       minute,
       days_of_week: daysOfWeek,
@@ -97,16 +96,15 @@ export function useNotifications(userId?: string) {
     return { data, error: null }
   }
 
-  const scheduleLocalNotification = async (title: string, message: string, _hour: number, _minute: number, _daysOfWeek: number[]) => {
-    // This is a simplified implementation
-    // In a real app, you'd use a more sophisticated scheduling system
-    // For now, we'll just show an immediate notification as a demo
-    
-    if (permission === 'granted') {
-      await pwa.showNotification(title, {
-        body: message,
-        tag: 'workcue-scheduled'
-      })
+  const scheduleLocalNotification = async (_title: string, _message: string, _hour: number, _minute: number, _daysOfWeek: number[]) => {
+    if (permission !== 'granted') return
+
+    try {
+      // Notifications are now handled server-side via Supabase Edge Functions
+      // The service worker is only used for receiving push notifications
+      console.log('Notification will be sent server-side')
+    } catch (error) {
+      console.error('Error with notification setup:', error)
     }
   }
 

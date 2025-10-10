@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useInstantRituals } from '@/hooks/useInstantRituals'
 import { useInstantAuth } from '@/hooks/useInstantAuth'
+import { useOnlineQueue } from '@/hooks/useOnlineQueue'
 import { Button } from '@/components/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/Card'
 import { RitualCard } from '@/components/RitualCard'
@@ -10,6 +12,8 @@ import type { Ritual, RitualKind, Profile } from '@/types'
 
 export function Rituals() {
   const { user } = useInstantAuth()
+  const { queueTransition } = useOnlineQueue(user?.id)
+  const [searchParams] = useSearchParams()
   const { 
     error, 
     createRitual, 
@@ -24,6 +28,7 @@ export function Rituals() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [ritualToDelete, setRitualToDelete] = useState<{ id: string; title: string } | null>(null)
+  const [autoStartRitual, setAutoStartRitual] = useState<Ritual | null>(null)
   const [formData, setFormData] = useState({
     kind: 'enter' as RitualKind,
     title: '',
@@ -39,6 +44,21 @@ export function Rituals() {
         .catch(console.error)
     }
   }, [user])
+
+  // Handle auto-start ritual from notification
+  useEffect(() => {
+    const startRitualId = searchParams.get('start')
+    if (startRitualId && rituals.length > 0) {
+      const ritual = rituals.find(r => r.id === startRitualId)
+      if (ritual) {
+        setAutoStartRitual(ritual)
+        // Clear the URL parameter
+        const newUrl = new URL(window.location.href)
+        newUrl.searchParams.delete('start')
+        window.history.replaceState({}, '', newUrl.toString())
+      }
+    }
+  }, [searchParams, rituals])
 
   const getSortedRitualsByKind = (kind: RitualKind) => {
     const kindRituals = rituals.filter(ritual => ritual.kind === kind)
@@ -104,21 +124,49 @@ export function Rituals() {
     }
   }
 
-  const handleEdit = (ritual: Ritual) => {
-    setEditingRitual(ritual)
-    setFormData({
-      kind: ritual.kind,
-      title: ritual.title,
-      instructions: ritual.instructions,
-      duration_seconds: ritual.duration_seconds?.toString() || ''
-    })
-    setShowForm(true)
+
+  const handleUpdateRitual = async (id: string, data: Partial<Ritual>) => {
+    try {
+      await updateRitual(id, data)
+    } catch (error) {
+      console.error('Error updating ritual:', error)
+    }
   }
 
-  const handleDelete = (id: string, title: string) => {
-    setRitualToDelete({ id, title })
-    setShowDeleteConfirm(true)
+  const handleDeleteRitual = async (id: string) => {
+    try {
+      await deleteRitual(id)
+    } catch (error) {
+      console.error('Error deleting ritual:', error)
+    }
   }
+
+  const handleRitualComplete = async (ritual: Ritual) => {
+    console.debug('[Rituals] handleRitualComplete called for:', ritual.title)
+    
+    if (!user) {
+      console.error('[Rituals] No user available')
+      return
+    }
+
+    const transitionData = {
+      user_id: user.id,
+      ritual_id: ritual.id,
+      kind: ritual.kind,
+      completed_at: new Date().toISOString()
+    }
+
+    console.debug('[Rituals] About to queue transition:', transitionData)
+
+    try {
+      const result = await queueTransition(transitionData)
+      console.debug('[Rituals] queueTransition result:', result)
+      console.log('Ritual completed successfully:', ritual.title)
+    } catch (error) {
+      console.error('Error logging ritual completion:', error)
+    }
+  }
+
 
   const confirmDelete = async () => {
     if (ritualToDelete) {
@@ -162,8 +210,8 @@ export function Rituals() {
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-4xl mx-auto px-4">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">All Rituals</h1>
-          <p className="text-gray-600">Manage your enter and exit rituals</p>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Guided Transitions</h1>
+          <p className="text-gray-600">Manage your Enter and Exit transitions</p>
         </div>
 
         {/* Create/Edit Form */}
@@ -171,7 +219,7 @@ export function Rituals() {
           <Card className="mb-8">
             <CardHeader>
               <CardTitle>
-                {editingRitual ? 'Edit Ritual' : 'Create New Ritual'}
+                {editingRitual ? 'Edit Guided Transition' : 'Create Guided Transition'}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -217,7 +265,7 @@ export function Rituals() {
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                    placeholder="e.g., 60-second Breath + Intention"
+                    placeholder="e.g., 60-second Breath + Intention (Enter)"
                   />
                 </div>
 
@@ -232,28 +280,32 @@ export function Rituals() {
                     value={formData.instructions}
                     onChange={(e) => setFormData({ ...formData, instructions: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                    placeholder="Describe the steps for this ritual..."
+                    placeholder="Describe the steps for this transition..."
                   />
                 </div>
 
                 <div>
                   <label htmlFor="duration" className="block text-sm font-medium text-gray-700 mb-2">
-                    Duration (seconds) - Default: 60
+                    Duration (seconds)
                   </label>
                   <input
                     id="duration"
                     type="number"
                     min="1"
                     value={formData.duration_seconds}
-                    onChange={(e) => setFormData({ ...formData, duration_seconds: e.target.value })}
+                    onChange={(e) => {
+                      const value = e.target.value
+                      const cappedValue = value === '' ? '' : Math.min(parseInt(value) || 1, 300).toString()
+                      setFormData({ ...formData, duration_seconds: cappedValue })
+                    }}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                    placeholder="e.g., 60"
+                    placeholder="e.g., 60 (seconds)"
                   />
                 </div>
 
                 <div className="flex space-x-4">
                   <Button type="submit" variant="primary">
-                    {editingRitual ? 'Update Ritual' : 'Create Ritual'}
+                    {editingRitual ? 'Update Transition' : 'Create Transition'}
                   </Button>
                   <Button type="button" variant="outline" onClick={handleCancel}>
                     Cancel
@@ -268,14 +320,14 @@ export function Rituals() {
         {!showForm && (
           <div className="mb-8">
             <Button onClick={() => setShowForm(true)} variant="primary">
-              + Create New Ritual
+              + Create Guided Transition
             </Button>
           </div>
         )}
 
         {/* Enter Rituals */}
         <div className="mb-12">
-          <h2 className="text-2xl font-semibold text-gray-900 mb-6">Enter Rituals</h2>
+          <h2 className="text-2xl font-semibold text-gray-900 mb-6">Enter Transitions</h2>
           {enterRituals.length === 0 ? (
             <Card>
               <CardContent className="text-center py-12">
@@ -284,40 +336,25 @@ export function Rituals() {
                   No enter rituals available
                 </h3>
                 <p className="text-gray-500 mb-6">
-                  Create your first enter ritual to start your day with intention.
+                  Create your first Enter transition to start your day with intention.
                 </p>
               </CardContent>
             </Card>
           ) : (
             <div className="grid md:grid-cols-2 gap-6">
               {enterRituals.map((ritual: Ritual) => (
-                <div key={ritual.id} className="relative">
-                  <RitualCard 
-                    ritual={ritual}
-                    onSetAsDefault={handleSetAsDefault}
-                    isPreferred={ritual.id === getPreferredRitual(ritual.kind, profile)?.id}
-                  />
-                  {!ritual.is_default && (
-                    <div className="absolute top-4 right-4 flex space-x-2">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleEdit(ritual)}
-                        className="bg-white/80 hover:bg-white"
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDelete(ritual.id, ritual.title)}
-                        className="bg-white/80 hover:bg-white text-red-600 hover:text-red-700"
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  )}
-                </div>
+                <RitualCard 
+                  key={ritual.id}
+                  ritual={ritual}
+                  onComplete={() => handleRitualComplete(ritual)}
+                  onSetAsDefault={handleSetAsDefault}
+                  onUpdate={handleUpdateRitual}
+                  onDelete={handleDeleteRitual}
+                  isPreferred={ritual.id === getPreferredRitual(ritual.kind, profile)?.id}
+                  autoStart={autoStartRitual?.id === ritual.id}
+                  isEditable={!ritual.is_default}
+                  context="rituals"
+                />
               ))}
             </div>
           )}
@@ -325,7 +362,7 @@ export function Rituals() {
 
         {/* Exit Rituals */}
         <div>
-          <h2 className="text-2xl font-semibold text-gray-900 mb-6">Exit Rituals</h2>
+          <h2 className="text-2xl font-semibold text-gray-900 mb-6">Exit Transitions</h2>
           {exitRituals.length === 0 ? (
             <Card>
               <CardContent className="text-center py-12">
@@ -334,40 +371,25 @@ export function Rituals() {
                   No exit rituals available
                 </h3>
                 <p className="text-gray-500 mb-6">
-                  Create your first exit ritual to end your day mindfully.
+                  Create your first Exit transition to end your day mindfully.
                 </p>
               </CardContent>
             </Card>
           ) : (
             <div className="grid md:grid-cols-2 gap-6">
               {exitRituals.map((ritual: Ritual) => (
-                <div key={ritual.id} className="relative">
-                  <RitualCard 
-                    ritual={ritual}
-                    onSetAsDefault={handleSetAsDefault}
-                    isPreferred={ritual.id === getPreferredRitual(ritual.kind, profile)?.id}
-                  />
-                  {!ritual.is_default && (
-                    <div className="absolute top-4 right-4 flex space-x-2">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleEdit(ritual)}
-                        className="bg-white/80 hover:bg-white"
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDelete(ritual.id, ritual.title)}
-                        className="bg-white/80 hover:bg-white text-red-600 hover:text-red-700"
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  )}
-                </div>
+                <RitualCard 
+                  key={ritual.id}
+                  ritual={ritual}
+                  onComplete={() => handleRitualComplete(ritual)}
+                  onSetAsDefault={handleSetAsDefault}
+                  onUpdate={handleUpdateRitual}
+                  onDelete={handleDeleteRitual}
+                  isPreferred={ritual.id === getPreferredRitual(ritual.kind, profile)?.id}
+                  autoStart={autoStartRitual?.id === ritual.id}
+                  isEditable={!ritual.is_default}
+                  context="rituals"
+                />
               ))}
             </div>
           )}
