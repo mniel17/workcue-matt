@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useId } from 'react'
 import { cn } from '@/lib/utils'
+import { Play, Pause, RotateCcw } from 'lucide-react'
 
 interface TimerProps {
   duration: number // in seconds
@@ -24,6 +25,7 @@ export function Timer({
   const [isRunning, setIsRunning] = useState(false)
   const [isPaused, setIsPaused] = useState(false)
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
+  const gradientId = useId()
 
   useEffect(() => {
     if (isRunning && !isPaused && timeLeft > 0) {
@@ -59,6 +61,11 @@ export function Timer({
     }
   }, [autoStart])
 
+  // Reset timeLeft when duration changes
+  useEffect(() => {
+    setTimeLeft(duration)
+  }, [duration])
+
   const start = () => {
     setIsRunning(true)
     setIsPaused(false)
@@ -87,77 +94,108 @@ export function Timer({
   }
 
   const progress = duration > 0 ? ((duration - timeLeft) / duration) * 100 : 0
+  const circumference = 2 * Math.PI * 45 // radius of 45
+  const strokeDashoffset = circumference - (progress / 100) * circumference
 
   return (
-    <div className={cn('flex flex-col items-center space-y-4', className)}>
-      {/* Timer Display */}
-      <div className="relative p-8">
-        <div className="text-3xl font-mono font-bold text-primary-600 tracking-wider">
-          {formatTime(timeLeft)}
-        </div>
-        
-        {/* Progress Ring */}
-        {showProgress && (
-          <div className="absolute -inset-6 flex items-center justify-center pointer-events-none">
-            <svg className="w-32 h-32 transform -rotate-90" viewBox="0 0 36 36">
-              <path
-                className="text-gray-200"
-                stroke="currentColor"
-                strokeWidth="2"
-                fill="none"
-                d="M18 2.0845
-                  a 15.9155 15.9155 0 0 1 0 31.831
-                  a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-              <path
-                className="text-primary-600 transition-all duration-1000 ease-linear"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                fill="none"
-                strokeDasharray={`${progress}, 100`}
-                d="M18 2.0845
-                  a 15.9155 15.9155 0 0 1 0 31.831
-                  a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-            </svg>
-          </div>
+    <div className={cn('flex flex-col items-center space-y-6', className)}>
+      {/* Modern Circular Timer */}
+      <div className="relative flex items-center justify-center">
+        {/* Outer glow ring */}
+        {showProgress && isRunning && !isPaused && (
+          <div className="absolute inset-0 rounded-full bg-gradient-to-br from-primary-400/20 to-primary-600/20 blur-xl animate-pulse" />
         )}
+        
+        {/* Progress Circle */}
+        {showProgress && (
+          <svg 
+            className="w-48 h-48 transform -rotate-90 transition-transform duration-300"
+            viewBox="0 0 100 100"
+          >
+            {/* Background circle */}
+            <circle
+              cx="50"
+              cy="50"
+              r="45"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="8"
+              className="text-gray-100 dark:text-gray-800"
+            />
+            {/* Progress circle */}
+            <circle
+              cx="50"
+              cy="50"
+              r="45"
+              fill="none"
+              stroke={`url(#gradient-${gradientId})`}
+              strokeWidth="8"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={strokeDashoffset}
+              className="transition-all duration-1000 ease-linear"
+              style={{
+                filter: 'drop-shadow(0 0 8px rgba(59, 130, 246, 0.5))'
+              }}
+            />
+            {/* Gradient definition */}
+            <defs>
+              <linearGradient id={`gradient-${gradientId}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#3b82f6" />
+                <stop offset="100%" stopColor="#8b5cf6" />
+              </linearGradient>
+            </defs>
+          </svg>
+        )}
+        
+        {/* Time Display */}
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className={cn(
+            "text-5xl font-bold tracking-tight transition-all duration-300",
+            isRunning && !isPaused ? "text-primary-600" : "text-gray-700",
+            isPaused && "text-yellow-600"
+          )}>
+            {formatTime(timeLeft)}
+          </div>
+        </div>
       </div>
 
-      {/* Controls */}
-      <div className="flex space-x-3">
+      {/* Modern Controls */}
+      <div className="flex items-center gap-3">
         {!isRunning ? (
           <button
             onClick={start}
-            className="px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors min-h-[48px] min-w-[80px] text-base font-medium"
+            className="group relative flex items-center justify-center w-14 h-14 bg-gradient-to-br from-primary-500 to-primary-600 text-white rounded-full shadow-lg shadow-primary-500/50 hover:shadow-xl hover:shadow-primary-500/60 transition-all duration-300 hover:scale-110 active:scale-95"
+            aria-label="Start timer"
           >
-            Start
+            <Play className="w-6 h-6 ml-1" fill="currentColor" />
           </button>
         ) : isPaused ? (
           <button
             onClick={resume}
-            className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors min-h-[48px] min-w-[80px] text-base font-medium"
+            className="group relative flex items-center justify-center w-14 h-14 bg-gradient-to-br from-green-500 to-green-600 text-white rounded-full shadow-lg shadow-green-500/50 hover:shadow-xl hover:shadow-green-500/60 transition-all duration-300 hover:scale-110 active:scale-95"
+            aria-label="Resume timer"
           >
-            Resume
+            <Play className="w-6 h-6 ml-1" fill="currentColor" />
           </button>
         ) : (
           <button
             onClick={pause}
-            className="px-6 py-3 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors min-h-[48px] min-w-[80px] text-base font-medium"
+            className="group relative flex items-center justify-center w-14 h-14 bg-gradient-to-br from-yellow-500 to-yellow-600 text-white rounded-full shadow-lg shadow-yellow-500/50 hover:shadow-xl hover:shadow-yellow-500/60 transition-all duration-300 hover:scale-110 active:scale-95"
+            aria-label="Pause timer"
           >
-            Pause
+            <Pause className="w-6 h-6" fill="currentColor" />
           </button>
         )}
         
         <button
           onClick={reset}
-          className="px-6 py-3 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors min-h-[48px] min-w-[80px] text-base font-medium"
+          className="flex items-center justify-center w-14 h-14 bg-white border-2 border-gray-300 text-gray-700 rounded-full shadow-md hover:shadow-lg hover:border-gray-400 transition-all duration-300 hover:scale-110 active:scale-95"
+          aria-label="Reset timer"
         >
-          Reset
+          <RotateCcw className="w-5 h-5" />
         </button>
       </div>
-
     </div>
   )
 }

@@ -3,7 +3,7 @@
 This guide provides a concise overview of the WorkCue app architecture, key flows, and conventions to help contributors navigate and extend the codebase confidently.
 
 ## Purpose and Scope
-- **Goal**: Help nursing students manage role micro‑transitions using visual rituals and reminders.
+- **Goal**: Help nurses and nursing students manage role micro‑transitions using visual rituals and reminders.
 - **Stack**: React + Vite + TypeScript, Tailwind CSS, Supabase (Auth, Postgres, RLS), PWA via `vite-plugin-pwa`.
 - **Deploy**: Vercel/Netlify static hosting; Supabase managed backend.
 

@@ -8,9 +8,9 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 const Card = forwardRef<HTMLDivElement, CardProps>(
   ({ className, variant = 'default', children, ...props }, ref) => {
     const variants = {
-      default: 'bg-white border border-gray-200',
-      outlined: 'bg-white border-2 border-gray-300',
-      elevated: 'bg-white shadow-lg border border-gray-100'
+      default: 'bg-white dark:bg-white/10 backdrop-blur-lg border border-gray-200 dark:border-cyan-200/20',
+      outlined: 'bg-white dark:bg-white/10 backdrop-blur-lg border-2 border-gray-300 dark:border-cyan-300/30',
+      elevated: 'bg-white dark:bg-white/10 backdrop-blur-lg shadow-lg dark:shadow-2xl dark:shadow-black/30 border border-gray-100 dark:border-cyan-200/20'
     }
 
     return (
@@ -46,7 +46,7 @@ const CardTitle = forwardRef<HTMLParagraphElement, HTMLAttributes<HTMLHeadingEle
   ({ className, ...props }, ref) => (
     <h3
       ref={ref}
-      className={cn('text-lg font-semibold leading-none tracking-tight', className)}
+      className={cn('text-lg font-semibold leading-none tracking-tight text-gray-900 dark:text-white', className)}
       {...props}
     />
   )
@@ -57,7 +57,7 @@ const CardDescription = forwardRef<HTMLParagraphElement, HTMLAttributes<HTMLPara
   ({ className, ...props }, ref) => (
     <p
       ref={ref}
-      className={cn('text-sm text-gray-600', className)}
+      className={cn('text-sm text-gray-700 dark:text-slate-100/70', className)}
       {...props}
     />
   )

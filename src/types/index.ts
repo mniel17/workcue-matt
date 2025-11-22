@@ -33,6 +33,10 @@ export interface Ritual {
   instructions: string
   duration_seconds: number
   is_default: boolean
+  category?: string
+  role_filter?: string[]
+  tags?: string[]
+  usage_count?: number
   created_at: string
   updated_at: string
 }
@@ -151,7 +155,67 @@ export interface RitualUsageStats {
   avg_duration_seconds: number
 }
 
+export interface FavoriteRitual {
+  id: string
+  user_id: string
+  ritual_id: string
+  created_at: string
+}
+
 export type RitualKind = 'enter' | 'exit'
 export type UserRole = 'default' | 'admin' | 'org_owner'
 export type OrganizationRole = 'admin' | 'supervisor' | 'member' | 'owner'
+export type RitualCategory = 'Breathing' | 'Body Awareness' | 'Visualization' | 'Affirmations' | 'Gratitude' | 'Movement' | 'Intention Setting' | 'Reflection'
+export type RoleFilter = 'student' | 'nurse'
+
+export interface BreathingPattern {
+  inhale: number // seconds
+  hold?: number // seconds
+  exhale: number // seconds
+  holdExhale?: number // seconds (hold after exhale)
+  cycles?: number // number of cycles, if specified
+}
+
+export interface UserStreak {
+  current_streak: number // consecutive days
+  longest_streak: number // all-time longest streak
+  last_activity_date: string | null // ISO date string
+}
+
+export interface UserDashboardStats {
+  streak: UserStreak
+  total_time_seconds: number // sum of all ritual durations
+  total_transitions: number
+  weekly_stats: Array<{
+    date: string // ISO date string
+    count: number
+    enter_count: number
+    exit_count: number
+  }>
+  monthly_stats: {
+    total_transitions: number
+    enter_count: number
+    exit_count: number
+    total_time_seconds: number
+  }
+  transition_breakdown: {
+    enter_count: number
+    exit_count: number
+    enter_percentage: number
+    exit_percentage: number
+  }
+  most_used_rituals: Array<{
+    ritual_id: string
+    ritual_title: string
+    ritual_kind: 'enter' | 'exit'
+    usage_count: number
+  }>
+  recent_activity: Array<{
+    id: string
+    ritual_id?: string
+    ritual_title?: string
+    ritual_kind: 'enter' | 'exit'
+    completed_at: string
+  }>
+}
 

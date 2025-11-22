@@ -42,10 +42,17 @@ export function SimpleChart({ data, type = 'bar', height = 300, options }: Simpl
     return (
       <ResponsiveContainer width="100%" height={height}>
         <LineChart data={chartData}>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="name" />
-          <YAxis />
-          <Tooltip />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.2)" />
+          <XAxis dataKey="name" stroke="rgba(148, 163, 184, 0.5)" />
+          <YAxis stroke="rgba(148, 163, 184, 0.5)" />
+          <Tooltip 
+            contentStyle={{ 
+              backgroundColor: 'rgba(5, 11, 26, 0.95)', 
+              border: '1px solid rgba(34, 211, 238, 0.3)',
+              borderRadius: '8px',
+              color: '#f1f5f9'
+            }}
+          />
           {data.datasets?.map((dataset: any, index: number) => (
             <Line 
               key={index}
@@ -63,10 +70,17 @@ export function SimpleChart({ data, type = 'bar', height = 300, options }: Simpl
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={chartData}>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="name" />
-        <YAxis />
-        <Tooltip />
+        <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.2)" />
+        <XAxis dataKey="name" stroke="rgba(148, 163, 184, 0.5)" />
+        <YAxis stroke="rgba(148, 163, 184, 0.5)" />
+        <Tooltip 
+          contentStyle={{ 
+            backgroundColor: 'rgba(5, 11, 26, 0.95)', 
+            border: '1px solid rgba(34, 211, 238, 0.3)',
+            borderRadius: '8px',
+            color: '#f1f5f9'
+          }}
+        />
         {data.datasets?.map((dataset: any, index: number) => (
           <Bar 
             key={index}

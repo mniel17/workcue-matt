@@ -1,6 +1,6 @@
-# WorkCue - Nursing Student Transitions
+# WorkCue - Nursing Transitions
 
-A web app + installable PWA that helps nursing students manage role micro-transitions with visual cues and rituals.
+A web app + installable PWA that helps nurses and nursing students manage role micro-transitions with visual cues and rituals.
 
 > See the comprehensive architecture overview in [docs/STEERING.md](docs/STEERING.md).
 
@@ -101,7 +101,7 @@ workcue/
 ## 🗄️ Database Schema
 
 ### Tables
-- **profiles**: User profiles with roles (student/admin)
+- **profiles**: User profiles with roles (default/admin/org_owner)
 - **rituals**: Transition rituals (default and user-created)
 - **transitions**: Log of completed transitions
 - **notifications**: User-scheduled reminders
@@ -174,7 +174,7 @@ npm run test:coverage
 
 ## 🎯 Features
 
-### For Students
+### For Nurses and Nursing Students
 - **Enter/Exit Mode**: Simple two-button interface
 - **Visual Rituals**: Card-based prompts with optional timers
 - **Custom Rituals**: Create and manage personal rituals
@@ -192,7 +192,7 @@ npm run test:coverage
 
 - **Row Level Security**: Database-level access control
 - **Authentication**: Supabase Auth with email/password
-- **Role-based Access**: Student vs Admin permissions
+- **Role-based Access**: User vs Admin permissions
 - **Input Validation**: Client and server-side validation
 
 ## 📊 Monitoring

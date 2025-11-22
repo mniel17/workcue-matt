@@ -2,9 +2,12 @@ import { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from './Card'
 import { Button } from './Button'
 import { Timer } from './Timer'
+import { BreathingTimer } from './BreathingTimer'
 import { pwa } from '@/lib/pwa'
 import { useInstantAuth } from '@/hooks/useInstantAuth'
 import { db } from '@/lib/supabase'
+import { isBreathingExercise } from '@/lib/breathingPatterns'
+import { cn } from '@/lib/utils'
 import type { Ritual } from '@/types'
 
 interface RitualCardProps {
@@ -157,40 +160,40 @@ export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, onUpda
 
   if (isEditing) {
     return (
-      <Card className={className}>
+      <Card className={cn('border border-cyan-200/20 bg-white/10 backdrop-blur-lg shadow-2xl shadow-black/30', className)}>
         <CardHeader>
-          <CardTitle className="text-center">Edit Ritual</CardTitle>
+          <CardTitle className="text-center text-gray-900 dark:text-white">Edit Ritual</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-white mb-2">
                 Title
               </label>
               <input
                 type="text"
                 value={editData.title}
                 onChange={(e) => setEditData({ ...editData, title: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="w-full px-3 py-2 bg-white dark:bg-dark-section border border-gray-300 dark:border-cyan-300/20 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 dark:focus:ring-cyan-400 placeholder:text-gray-400 dark:placeholder:text-slate-400"
                 placeholder="Ritual title"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-white mb-2">
                 Instructions
               </label>
               <textarea
                 value={editData.instructions}
                 onChange={(e) => setEditData({ ...editData, instructions: e.target.value })}
                 rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="w-full px-3 py-2 bg-white dark:bg-dark-section border border-gray-300 dark:border-cyan-300/20 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 dark:focus:ring-cyan-400 placeholder:text-gray-400 dark:placeholder:text-slate-400"
                 placeholder="Describe the steps for this ritual..."
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-white mb-2">
                 Duration (seconds)
               </label>
               <input
@@ -202,7 +205,7 @@ export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, onUpda
                   const cappedValue = value === '' ? '' : Math.min(parseInt(value) || 1, 300).toString()
                   setEditData({ ...editData, duration_seconds: cappedValue })
                 }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="w-full px-3 py-2 bg-white dark:bg-dark-section border border-gray-300 dark:border-cyan-300/20 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 dark:focus:ring-cyan-400 placeholder:text-gray-400 dark:placeholder:text-slate-400"
                 placeholder="60"
               />
             </div>
@@ -244,18 +247,18 @@ export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, onUpda
 
   if (isCompleted) {
     return (
-      <Card className={className}>
+      <Card className={cn('border border-cyan-200/20 bg-white/10 backdrop-blur-lg shadow-2xl shadow-black/30', className)}>
         <CardContent className="text-center py-8">
           {context === 'home' ? (
             <>
-              <h3 className="text-xl font-semibold text-green-600 mb-2">
+              <h3 className="text-xl font-semibold text-cyan-600 dark:text-cyan-300 mb-2">
                 Great job!
               </h3>
-              <p className="text-gray-600 mb-6">
+              <p className="text-gray-700 dark:text-slate-100/80 mb-6">
                 You just protected your boundaries and took care of yourself.
               </p>
               {autoReturnCountdown > 0 ? (
-                <div className="text-sm text-gray-500 mb-4">
+                <div className="text-sm text-gray-600 dark:text-slate-100/60 mb-4">
                   Returning to home in {autoReturnCountdown} seconds...
                 </div>
               ) : (
@@ -266,14 +269,14 @@ export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, onUpda
             </>
           ) : (
             <>
-              <h3 className="text-xl font-semibold text-green-600 mb-2">
+              <h3 className="text-xl font-semibold text-cyan-600 dark:text-cyan-300 mb-2">
                 Great job!
               </h3>
-              <p className="text-gray-600 mb-6">
+              <p className="text-gray-700 dark:text-slate-100/80 mb-6">
                 You just protected your boundaries and took care of yourself.
               </p>
               {autoReturnCountdown > 0 ? (
-                <div className="text-sm text-gray-500 mb-4">
+                <div className="text-sm text-gray-600 dark:text-slate-100/60 mb-4">
                   Returning to rituals in {autoReturnCountdown} seconds...
                 </div>
               ) : (
@@ -289,22 +292,34 @@ export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, onUpda
   }
 
   if (isActive) {
+    const isBreathing = isBreathingExercise(ritual)
+    
     return (
-      <Card className={className}>
+      <Card className={cn('border border-cyan-200/20 bg-white/10 backdrop-blur-lg shadow-2xl shadow-black/30', className)}>
         <CardHeader>
-          <CardTitle className="text-center">{ritual.title}</CardTitle>
+          <CardTitle className="text-center text-gray-900 dark:text-white">{ritual.title}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-center mb-6">
-            <p className="text-gray-700 mb-4">{ritual.instructions}</p>
+            <p className="text-gray-700 dark:text-slate-100/80 mb-4">{ritual.instructions}</p>
           </div>
           
-          <Timer
-            duration={ritual.duration_seconds}
-            onComplete={handleComplete}
-            autoStart
-            className="mb-6"
-          />
+          {isBreathing ? (
+            <BreathingTimer
+              duration={ritual.duration_seconds}
+              instructions={ritual.instructions}
+              onComplete={handleComplete}
+              autoStart
+              className="mb-6"
+            />
+          ) : (
+            <Timer
+              duration={ritual.duration_seconds}
+              onComplete={handleComplete}
+              autoStart
+              className="mb-6"
+            />
+          )}
           
           <div className="text-center">
             <Button onClick={handleComplete} variant="primary" size="lg">
@@ -317,12 +332,12 @@ export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, onUpda
   }
 
   return (
-    <Card className={className}>
+    <Card className={cn('border border-cyan-200/20 bg-white/10 backdrop-blur-lg shadow-2xl shadow-black/30', className)}>
       <CardHeader>
-        <CardTitle className="text-center">{ritual.title}</CardTitle>
+        <CardTitle className="text-center text-gray-900 dark:text-white">{ritual.title}</CardTitle>
         <div className="text-center">
           {isPreferred && (
-            <div className="text-xs text-green-600 font-medium">
+            <div className="text-xs text-cyan-600 dark:text-cyan-300 font-medium">
               Your Preferred {ritual.kind === 'enter' ? 'Enter' : 'Exit'} Ritual
             </div>
           )}
@@ -330,8 +345,8 @@ export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, onUpda
       </CardHeader>
       <CardContent>
         <div className="text-center mb-6">
-          <p className="text-gray-700 mb-4">{ritual.instructions}</p>
-          <p className="text-sm text-gray-500">
+          <p className="text-gray-700 dark:text-slate-100/80 mb-4">{ritual.instructions}</p>
+          <p className="text-sm text-gray-600 dark:text-slate-100/60">
             Duration: {Math.floor(ritual.duration_seconds / 60)}:
             {(ritual.duration_seconds % 60).toString().padStart(2, '0')}
           </p>
@@ -376,7 +391,7 @@ export function RitualCard({ ritual, onStart, onComplete, onSetAsDefault, onUpda
                   onClick={handleDelete}
                   variant="ghost"
                   size="sm"
-                  className="text-red-600 hover:text-red-700"
+                  className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
                 >
                   Delete
                 </Button>

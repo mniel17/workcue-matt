@@ -49,17 +49,17 @@ export function Home() {
   // Show error state
   if (error) {
     return (
-      <div className="h-[calc(100vh-4rem)] bg-gray-50 flex flex-col">
+      <div className="h-[calc(100vh-4rem)] bg-gray-50 dark:bg-dark-navy flex flex-col">
         <div className="max-w-md mx-auto px-4 py-8 flex-1 flex flex-col justify-center">
           <div className="text-center">
             <div className="text-4xl mb-4">⚠️</div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
               Unable to Load Rituals
             </h2>
-            <p className="text-gray-600 mb-6">
+            <p className="text-gray-700 dark:text-slate-100/80 mb-6">
               {error}
             </p>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-gray-600 dark:text-slate-100/60">
               Please screenshot this and share it with support.
             </p>
           </div>
@@ -135,13 +135,13 @@ export function Home() {
 
   if (selectedKind && selectedRitual) {
     return (
-      <div className="h-[calc(100vh-4rem)] bg-gray-50 flex flex-col">
+      <div className="h-[calc(100vh-4rem)] bg-gray-50 dark:bg-dark-navy flex flex-col">
         <div className="max-w-md mx-auto px-4 py-8 flex-1 flex flex-col justify-center">
           <div className="mb-6">
-            <Button onClick={handleBack} variant="ghost" className="mb-4">
+            <Button onClick={handleBack} variant="ghost" className="mb-4 text-gray-700 dark:text-cyan-100/80 hover:text-cyan-600 dark:hover:text-cyan-300 hover:bg-gray-100 dark:hover:bg-white/10">
               ← Back to Home
             </Button>
-            <h1 className="text-2xl font-bold text-gray-900 text-center">
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white text-center">
               {selectedKind === 'enter' ? 'Enter Transition' : 'Exit Transition'}
             </h1>
           </div>
@@ -164,16 +164,16 @@ export function Home() {
     const sortedRituals = getSortedRituals(selectedKind)
     
     return (
-      <div className="h-[calc(100vh-4rem)] bg-gray-50 flex flex-col">
+      <div className="h-[calc(100vh-4rem)] bg-gray-50 dark:bg-dark-navy flex flex-col">
         <div className="max-w-md mx-auto px-4 py-8 flex-1 flex flex-col justify-center">
           <div className="mb-6">
-            <Button onClick={handleBack} variant="ghost" className="mb-4">
+            <Button onClick={handleBack} variant="ghost" className="mb-4 text-gray-700 dark:text-cyan-100/80 hover:text-cyan-600 dark:hover:text-cyan-300 hover:bg-gray-100 dark:hover:bg-white/10">
               ← Back to Home
             </Button>
-            <h1 className="text-2xl font-bold text-gray-900 text-center">
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white text-center">
               Choose Your {selectedKind === 'enter' ? 'Enter' : 'Exit'} Transition
             </h1>
-            <p className="text-gray-600 text-center mt-2">
+            <p className="text-gray-700 dark:text-slate-100/80 text-center mt-2">
               Select a guided transition to begin
             </p>
           </div>
@@ -196,20 +196,20 @@ export function Home() {
   }
 
   return (
-    <div className="h-[calc(100vh-4rem)] bg-gray-50 flex flex-col">
+    <div className="h-[calc(100vh-4rem)] bg-gray-50 dark:bg-dark-navy flex flex-col">
       <div className="max-w-md mx-auto px-4 py-8 flex-1 flex flex-col justify-center">
 
         <div className="space-y-6">
           {/* Enter Transition */}
-          <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 active:scale-[0.98] min-h-[120px] flex items-center" onClick={() => handleModeSelect('enter')}>
+          <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 active:scale-[0.98] min-h-[120px] flex items-center border border-gray-200 dark:border-cyan-200/20 bg-white dark:bg-white/10 backdrop-blur-lg shadow-lg dark:shadow-2xl dark:shadow-black/30" onClick={() => handleModeSelect('enter')}>
             <CardContent className="text-center py-8 w-full">
-              <h2 className="text-2xl font-bold text-green-600 mb-2">
+              <h2 className="text-2xl font-bold text-cyan-600 dark:text-cyan-300 mb-2">
                 Enter Transition
               </h2>
-              <p className="text-gray-600 mb-4">
-                Prepare for clinical work with intention and focus.
+              <p className="text-gray-700 dark:text-slate-100/80 mb-4">
+                Prepare for your shift or clinical work with intention and focus.
               </p>
-              <div className="text-sm text-gray-500">
+              <div className="text-sm text-gray-600 dark:text-slate-100/60">
                 {enterRituals.length > 0 
                   ? `${enterRituals.length} ritual${enterRituals.length !== 1 ? 's' : ''} available`
                   : 'Loading rituals...'
@@ -219,15 +219,15 @@ export function Home() {
           </Card>
 
           {/* Exit Transition */}
-          <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 active:scale-[0.98] min-h-[120px] flex items-center" onClick={() => handleModeSelect('exit')}>
+          <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 active:scale-[0.98] min-h-[120px] flex items-center border border-gray-200 dark:border-cyan-200/20 bg-white dark:bg-white/10 backdrop-blur-lg shadow-lg dark:shadow-2xl dark:shadow-black/30" onClick={() => handleModeSelect('exit')}>
             <CardContent className="text-center py-8 w-full">
-              <h2 className="text-2xl font-bold text-orange-600 mb-2">
+              <h2 className="text-2xl font-bold text-cyan-600 dark:text-cyan-300 mb-2">
                 Exit Transition
               </h2>
-              <p className="text-gray-600 mb-4">
+              <p className="text-gray-700 dark:text-slate-100/80 mb-4">
                 Decompress and transition out of your professional role.
               </p>
-              <div className="text-sm text-gray-500">
+              <div className="text-sm text-gray-600 dark:text-slate-100/60">
                 {exitRituals.length > 0 
                   ? `${exitRituals.length} ritual${exitRituals.length !== 1 ? 's' : ''} available`
                   : 'Loading rituals...'

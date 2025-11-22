@@ -17,9 +17,9 @@ export default defineConfig({
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
       strategies: 'generateSW',
       manifest: {
-        name: 'WorkCue - Nursing Student Transitions',
+        name: 'WorkCue - Nursing Transitions',
         short_name: 'WorkCue',
-        description: 'Help nursing students manage role micro-transitions with visual cues and rituals',
+        description: 'Help nurses and nursing students manage role micro-transitions with visual cues and rituals',
         theme_color: '#3b82f6',
         background_color: '#ffffff',
         display: 'standalone',

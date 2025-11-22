@@ -5,7 +5,9 @@ import { Landing } from '@/pages/Landing'
 import { SignIn } from '@/pages/SignIn'
 import { SignUp } from '@/pages/SignUp'
 import { Home } from '@/pages/Home'
+import { Dashboard } from '@/pages/Dashboard'
 import { Rituals } from '@/pages/Rituals'
+import { Library } from '@/pages/Library'
 import { Notify } from '@/pages/Notify'
 import { Profile } from '@/pages/Profile'
 import { Organization } from '@/pages/Organization'
@@ -39,10 +41,26 @@ export const router = createBrowserRouter([
         )
       },
       {
+        path: 'dashboard',
+        element: (
+          <ProtectedRoute>
+            <Dashboard />
+          </ProtectedRoute>
+        )
+      },
+      {
         path: 'rituals',
         element: (
           <ProtectedRoute>
             <Rituals />
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: 'library',
+        element: (
+          <ProtectedRoute>
+            <Library />
           </ProtectedRoute>
         )
       },

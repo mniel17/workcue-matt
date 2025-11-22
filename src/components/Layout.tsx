@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Logo } from './Logo'
 import { useInstantAuth } from '@/hooks/useInstantAuth'
 import { PreloadLink } from './PreloadLink'
+import { ThemeToggle } from './ThemeToggle'
 import { db } from '@/lib/supabase'
 import type { Organization } from '@/types'
 
@@ -100,15 +101,15 @@ export function Layout({ children }: LayoutProps) {
   }
 
   return (
-    <div className="bg-gray-50">
+    <div className="bg-gray-50 dark:bg-dark-navy min-h-screen">
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 relative">
+      <header className="bg-white/90 dark:bg-dark-navy/90 backdrop-blur-md border-b border-gray-200 dark:border-cyan-300/20 relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center">
               <Link to="/app/home" className="flex items-center space-x-2">
                 <Logo width={28} height={28} className="shrink-0" />
-                <span className="text-xl font-bold text-primary-600">WorkCue</span>
+                <span className="text-xl font-bold text-gray-900 dark:text-cyan-300">WorkCue</span>
               </Link>
             </div>
 
@@ -117,31 +118,53 @@ export function Layout({ children }: LayoutProps) {
                 to="/app/home"
                 className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                   location.pathname === '/app/home'
-                    ? 'text-primary-600 bg-primary-50'
-                    : 'text-gray-700 hover:text-primary-600'
+                    ? 'text-cyan-600 dark:text-cyan-300 bg-cyan-100 dark:bg-cyan-400/10'
+                    : 'text-gray-700 dark:text-cyan-100/80 hover:text-cyan-600 dark:hover:text-cyan-300'
                 }`}
                 delay={50}
               >
                 Home
               </PreloadLink>
               <PreloadLink
+                to="/app/dashboard"
+                className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                  location.pathname === '/app/dashboard'
+                    ? 'text-cyan-300 bg-cyan-400/10'
+                    : 'text-cyan-100/80 hover:text-cyan-300'
+                }`}
+                delay={50}
+              >
+                Dashboard
+              </PreloadLink>
+              <PreloadLink
                 to="/app/rituals"
                 className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                   location.pathname === '/app/rituals'
-                    ? 'text-primary-600 bg-primary-50'
-                    : 'text-gray-700 hover:text-primary-600'
+                    ? 'text-cyan-300 bg-cyan-400/10'
+                    : 'text-cyan-100/80 hover:text-cyan-300'
                 }`}
                 delay={50}
               >
                 Guided Transitions
+              </PreloadLink>
+              <PreloadLink
+                to="/app/library"
+                className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                  location.pathname === '/app/library'
+                    ? 'text-cyan-300 bg-cyan-400/10'
+                    : 'text-cyan-100/80 hover:text-cyan-300'
+                }`}
+                delay={50}
+              >
+                Library
               </PreloadLink>
               {/* Temporarily hidden for build
               <PreloadLink
                 to="/app/notify"
                 className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                   location.pathname === '/app/notify'
-                    ? 'text-primary-600 bg-primary-50'
-                    : 'text-gray-700 hover:text-primary-600'
+                    ? 'text-cyan-300 bg-cyan-400/10'
+                    : 'text-cyan-100/80 hover:text-cyan-300'
                 }`}
                 delay={50}
               >
@@ -152,8 +175,8 @@ export function Layout({ children }: LayoutProps) {
                 to="/app/profile"
                 className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                   location.pathname === '/app/profile'
-                    ? 'text-primary-600 bg-primary-50'
-                    : 'text-gray-700 hover:text-primary-600'
+                    ? 'text-cyan-300 bg-cyan-400/10'
+                    : 'text-cyan-100/80 hover:text-cyan-300'
                 }`}
                 delay={50}
               >
@@ -164,8 +187,8 @@ export function Layout({ children }: LayoutProps) {
                   to="/app/organization"
                   className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                     location.pathname === '/app/organization'
-                      ? 'text-primary-600 bg-primary-50'
-                      : 'text-gray-700 hover:text-primary-600'
+                      ? 'text-cyan-300 bg-cyan-400/10'
+                      : 'text-cyan-100/80 hover:text-cyan-300'
                   }`}
                   delay={50}
                 >
@@ -176,8 +199,8 @@ export function Layout({ children }: LayoutProps) {
                 to="/app/about"
                 className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                   location.pathname === '/app/about'
-                    ? 'text-primary-600 bg-primary-50'
-                    : 'text-gray-700 hover:text-primary-600'
+                    ? 'text-cyan-300 bg-cyan-400/10'
+                    : 'text-cyan-100/80 hover:text-cyan-300'
                 }`}
                 delay={50}
               >
@@ -188,8 +211,8 @@ export function Layout({ children }: LayoutProps) {
                   to="/app/admin"
                   className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                     location.pathname === '/app/admin'
-                      ? 'text-primary-600 bg-primary-50'
-                      : 'text-gray-700 hover:text-primary-600'
+                      ? 'text-cyan-300 bg-cyan-400/10'
+                      : 'text-cyan-100/80 hover:text-cyan-300'
                   }`}
                   delay={50}
                 >
@@ -199,10 +222,11 @@ export function Layout({ children }: LayoutProps) {
             </nav>
 
             <div className="flex items-center space-x-4">
-              <div className="text-sm text-gray-600">
+              <ThemeToggle />
+              <div className="text-sm text-gray-700 dark:text-cyan-100/80">
                 <div>{profile?.display_name || user?.email}</div>
                 {currentOrganization && (
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-gray-500 dark:text-cyan-200/60">
                     {currentOrganization.name}
                   </div>
                 )}
@@ -211,7 +235,7 @@ export function Layout({ children }: LayoutProps) {
               {/* Desktop sign out button */}
               <button
                 onClick={handleSignOut}
-                className="hidden md:block px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-primary-600 hover:bg-gray-50 transition-colors"
+                className="hidden md:block px-3 py-2 rounded-md text-sm font-medium text-gray-700 dark:text-cyan-100/80 hover:text-cyan-600 dark:hover:text-cyan-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
               >
                 Sign Out
               </button>
@@ -225,7 +249,7 @@ export function Layout({ children }: LayoutProps) {
                   console.log('Hamburger button clicked, current state:', mobileMenuOpen)
                   setMobileMenuOpen(!mobileMenuOpen)
                 }}
-                className="md:hidden p-3 rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500 min-h-[44px] min-w-[44px] flex items-center justify-center"
+                className="md:hidden p-3 rounded-md text-gray-700 dark:text-cyan-100/80 hover:text-cyan-600 dark:hover:text-cyan-300 hover:bg-gray-100 dark:hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-cyan-300 min-h-[44px] min-w-[44px] flex items-center justify-center"
                 aria-label="Toggle mobile menu"
               >
                 <svg
@@ -257,14 +281,14 @@ export function Layout({ children }: LayoutProps) {
 
         {/* Mobile menu dropdown */}
         {mobileMenuOpen && (
-          <div ref={mobileMenuRef} className="md:hidden absolute top-full left-0 right-0 bg-white border-t border-gray-200 shadow-2xl z-50">
+          <div ref={mobileMenuRef} className="md:hidden absolute top-full left-0 right-0 bg-white/95 dark:bg-dark-navy/95 backdrop-blur-md border-t border-gray-200 dark:border-cyan-300/20 shadow-2xl z-50">
             <div className="px-2 pt-2 pb-3 space-y-1">
               <PreloadLink
                 to="/app/home"
                 className={`block px-4 py-3 rounded-md text-base font-medium transition-colors ${
                   location.pathname === '/app/home'
-                    ? 'text-primary-600 bg-primary-50'
-                    : 'text-gray-700 hover:text-primary-600 hover:bg-gray-50'
+                    ? 'text-cyan-600 dark:text-cyan-300 bg-cyan-100 dark:bg-cyan-400/10'
+                    : 'text-gray-700 dark:text-cyan-100/80 hover:text-cyan-600 dark:hover:text-cyan-300 hover:bg-gray-100 dark:hover:bg-white/10'
                 }`}
                 delay={50}
                 onClick={() => setMobileMenuOpen(false)}
@@ -272,24 +296,48 @@ export function Layout({ children }: LayoutProps) {
                 Home
               </PreloadLink>
               <PreloadLink
+                to="/app/dashboard"
+                className={`block px-4 py-3 rounded-md text-base font-medium transition-colors ${
+                  location.pathname === '/app/dashboard'
+                    ? 'text-cyan-300 bg-cyan-400/10'
+                    : 'text-cyan-100/80 hover:text-cyan-300 hover:bg-white/10'
+                }`}
+                delay={50}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Dashboard
+              </PreloadLink>
+              <PreloadLink
                 to="/app/rituals"
                 className={`block px-4 py-3 rounded-md text-base font-medium transition-colors ${
                   location.pathname === '/app/rituals'
-                    ? 'text-primary-600 bg-primary-50'
-                    : 'text-gray-700 hover:text-primary-600 hover:bg-gray-50'
+                    ? 'text-cyan-300 bg-cyan-400/10'
+                    : 'text-cyan-100/80 hover:text-cyan-300 hover:bg-white/10'
                 }`}
                 delay={50}
                 onClick={() => setMobileMenuOpen(false)}
               >
                 Guided Transitions
               </PreloadLink>
+              <PreloadLink
+                to="/app/library"
+                className={`block px-4 py-3 rounded-md text-base font-medium transition-colors ${
+                  location.pathname === '/app/library'
+                    ? 'text-cyan-300 bg-cyan-400/10'
+                    : 'text-cyan-100/80 hover:text-cyan-300 hover:bg-white/10'
+                }`}
+                delay={50}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Library
+              </PreloadLink>
               {/* Temporarily hidden for build
               <PreloadLink
                 to="/app/notify"
                 className={`block px-4 py-3 rounded-md text-base font-medium transition-colors ${
                   location.pathname === '/app/notify'
-                    ? 'text-primary-600 bg-primary-50'
-                    : 'text-gray-700 hover:text-primary-600 hover:bg-gray-50'
+                    ? 'text-cyan-300 bg-cyan-400/10'
+                    : 'text-cyan-100/80 hover:text-cyan-300 hover:bg-white/10'
                 }`}
                 delay={50}
                 onClick={() => setMobileMenuOpen(false)}
@@ -301,8 +349,8 @@ export function Layout({ children }: LayoutProps) {
                 to="/app/profile"
                 className={`block px-4 py-3 rounded-md text-base font-medium transition-colors ${
                   location.pathname === '/app/profile'
-                    ? 'text-primary-600 bg-primary-50'
-                    : 'text-gray-700 hover:text-primary-600 hover:bg-gray-50'
+                    ? 'text-cyan-300 bg-cyan-400/10'
+                    : 'text-cyan-100/80 hover:text-cyan-300 hover:bg-white/10'
                 }`}
                 delay={50}
                 onClick={() => setMobileMenuOpen(false)}
@@ -314,8 +362,8 @@ export function Layout({ children }: LayoutProps) {
                   to="/app/organization"
                   className={`block px-4 py-3 rounded-md text-base font-medium transition-colors ${
                     location.pathname === '/app/organization'
-                      ? 'text-primary-600 bg-primary-50'
-                      : 'text-gray-700 hover:text-primary-600 hover:bg-gray-50'
+                      ? 'text-cyan-300 bg-cyan-400/10'
+                      : 'text-cyan-100/80 hover:text-cyan-300 hover:bg-white/10'
                   }`}
                   delay={50}
                   onClick={() => setMobileMenuOpen(false)}
@@ -327,8 +375,8 @@ export function Layout({ children }: LayoutProps) {
                 to="/app/about"
                 className={`block px-4 py-3 rounded-md text-base font-medium transition-colors ${
                   location.pathname === '/app/about'
-                    ? 'text-primary-600 bg-primary-50'
-                    : 'text-gray-700 hover:text-primary-600 hover:bg-gray-50'
+                    ? 'text-cyan-300 bg-cyan-400/10'
+                    : 'text-cyan-100/80 hover:text-cyan-300 hover:bg-white/10'
                 }`}
                 delay={50}
                 onClick={() => setMobileMenuOpen(false)}
@@ -340,8 +388,8 @@ export function Layout({ children }: LayoutProps) {
                   to="/app/admin"
                   className={`block px-4 py-3 rounded-md text-base font-medium transition-colors ${
                     location.pathname === '/app/admin'
-                      ? 'text-primary-600 bg-primary-50'
-                      : 'text-gray-700 hover:text-primary-600 hover:bg-gray-50'
+                      ? 'text-cyan-300 bg-cyan-400/10'
+                      : 'text-cyan-100/80 hover:text-cyan-300 hover:bg-white/10'
                   }`}
                   delay={50}
                   onClick={() => setMobileMenuOpen(false)}
@@ -349,21 +397,24 @@ export function Layout({ children }: LayoutProps) {
                   Admin
                 </PreloadLink>
               )}
-              <div className="border-t border-gray-200 pt-2 mt-2">
-                <div className="px-4 py-2 text-sm text-gray-600">
-                  <div>{profile?.display_name || user?.email}</div>
-                  {currentOrganization && (
-                    <div className="text-xs text-gray-500 mt-1">
-                      {currentOrganization.name}
-                    </div>
-                  )}
+              <div className="border-t border-gray-200 dark:border-cyan-300/20 pt-2 mt-2">
+                <div className="px-4 py-2 flex items-center justify-between">
+                  <div className="text-sm text-gray-700 dark:text-cyan-100/80">
+                    <div>{profile?.display_name || user?.email}</div>
+                    {currentOrganization && (
+                      <div className="text-xs text-gray-500 dark:text-cyan-200/60 mt-1">
+                        {currentOrganization.name}
+                      </div>
+                    )}
+                  </div>
+                  <ThemeToggle />
                 </div>
                 <button
                   onClick={() => {
                     handleSignOut()
                     setMobileMenuOpen(false)
                   }}
-                  className="block w-full text-left px-4 py-3 rounded-md text-base font-medium text-gray-700 hover:text-primary-600 hover:bg-gray-50 transition-colors"
+                  className="block w-full text-left px-4 py-3 rounded-md text-base font-medium text-gray-700 dark:text-cyan-100/80 hover:text-cyan-600 dark:hover:text-cyan-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
                 >
                   Sign Out
                 </button>
@@ -374,7 +425,7 @@ export function Layout({ children }: LayoutProps) {
       </header>
 
       {/* Main content */}
-      <main>
+      <main className="bg-gray-50 dark:bg-dark-navy">
         <Outlet />
       </main>
 

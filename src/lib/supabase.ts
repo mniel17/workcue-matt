@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { utcToLocalDate, createDateRange } from './utils'
-import type { Profile, Ritual, Transition, Notification, OrganizationAnalytics, MemberAnalytics, OrganizationAnalyticsDaily, MemberAnalyticsDaily, RitualUsageStats } from '@/types'
+import type { Profile, Ritual, Transition, Notification, OrganizationAnalytics, MemberAnalytics, OrganizationAnalyticsDaily, MemberAnalyticsDaily, RitualUsageStats, UserDashboardStats, UserStreak } from '@/types'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -122,6 +122,156 @@ export const db = {
       .eq('id', id)
     
     if (error) throw error
+  },
+
+  // Library functions with filtering and search
+  async getLibraryRituals(options: {
+    kind?: 'enter' | 'exit'
+    category?: string
+    role?: 'student' | 'nurse'
+    search?: string
+    userId?: string
+    favoritesFirst?: boolean
+  }) {
+    const { kind, category, role, search, userId, favoritesFirst } = options
+    
+    let query = supabase
+      .from('rituals')
+      .select('*')
+    
+    // Filter by kind
+    if (kind) {
+      query = query.eq('kind', kind)
+    }
+    
+    // Filter by category
+    if (category) {
+      query = query.eq('category', category)
+    }
+    
+    // Filter by role (check if role_filter array contains the role)
+    if (role) {
+      // Use array overlap operator to check if role_filter contains the role
+      query = query.filter('role_filter', 'cs', `{${role}}`)
+    }
+    
+    // Search in title and instructions
+    if (search) {
+      query = query.or(`title.ilike.%${search}%,instructions.ilike.%${search}%`)
+    }
+    
+    // Get favorites if userId provided
+    let favoriteIds: string[] = []
+    if (userId && favoritesFirst) {
+      const { data: favorites } = await supabase
+        .from('favorite_rituals')
+        .select('ritual_id')
+        .eq('user_id', userId)
+      favoriteIds = favorites?.map(f => f.ritual_id) || []
+    }
+    
+    // Order: favorites first if requested, then by usage count, then by title
+    if (favoritesFirst && favoriteIds.length > 0) {
+      // This is a bit complex - we'll sort in memory for favorites
+      const { data, error } = await query
+      if (error) throw error
+      
+      const sorted = data.sort((a, b) => {
+        const aIsFavorite = favoriteIds.includes(a.id)
+        const bIsFavorite = favoriteIds.includes(b.id)
+        if (aIsFavorite && !bIsFavorite) return -1
+        if (!aIsFavorite && bIsFavorite) return 1
+        return (b.usage_count || 0) - (a.usage_count || 0)
+      })
+      return sorted
+    } else {
+      query = query.order('usage_count', { ascending: false })
+      query = query.order('title', { ascending: true })
+    }
+    
+    const { data, error } = await query
+    if (error) throw error
+    return data
+  },
+
+  // Favorites management
+  async getFavoriteRituals(userId: string) {
+    const { data, error } = await supabase
+      .from('favorite_rituals')
+      .select('ritual_id')
+      .eq('user_id', userId)
+    
+    if (error) throw error
+    return data.map(f => f.ritual_id)
+  },
+
+  async addFavoriteRitual(userId: string, ritualId: string) {
+    const { data, error } = await supabase
+      .from('favorite_rituals')
+      .insert({ user_id: userId, ritual_id: ritualId })
+      .select()
+      .single()
+    
+    if (error) throw error
+    return data
+  },
+
+  async removeFavoriteRitual(userId: string, ritualId: string) {
+    const { error } = await supabase
+      .from('favorite_rituals')
+      .delete()
+      .eq('user_id', userId)
+      .eq('ritual_id', ritualId)
+    
+    if (error) throw error
+  },
+
+  async isFavoriteRitual(userId: string, ritualId: string): Promise<boolean> {
+    const { data, error } = await supabase
+      .from('favorite_rituals')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('ritual_id', ritualId)
+      .single()
+    
+    if (error && error.code !== 'PGRST116') throw error // PGRST116 = not found
+    return !!data
+  },
+
+  // Create a personal copy of a ritual (for editing defaults)
+  async duplicateRitual(ritualId: string, userId: string) {
+    // Get the original ritual
+    const { data: original, error: fetchError } = await supabase
+      .from('rituals')
+      .select('*')
+      .eq('id', ritualId)
+      .single()
+    
+    if (fetchError) throw fetchError
+    
+    // Create a copy with user as owner and is_default = false
+    const copy = {
+      ...original,
+      owner_id: userId,
+      is_default: false,
+      // Remove id, created_at, updated_at so they get new values
+      id: undefined,
+      created_at: undefined,
+      updated_at: undefined
+    }
+    
+    delete copy.id
+    delete copy.created_at
+    delete copy.updated_at
+    
+    const { data, error } = await supabase
+      .from('rituals')
+      .insert(copy)
+      .select()
+      .single()
+    
+    if (error) throw error
+    return data
   },
 
   // Transitions
@@ -893,5 +1043,340 @@ export const db = {
     }
 
     return Array.from(ritualStats.values()).sort((a, b) => b.usage_count - a.usage_count)
+  },
+
+  // Dashboard Analytics
+  async getUserStreak(userId: string): Promise<UserStreak> {
+    // Get all transitions for user, grouped by date
+    const { data: transitions, error } = await supabase
+      .from('transitions')
+      .select('completed_at')
+      .eq('user_id', userId)
+      .order('completed_at', { ascending: false })
+
+    if (error) throw error
+
+    if (!transitions || transitions.length === 0) {
+      return {
+        current_streak: 0,
+        longest_streak: 0,
+        last_activity_date: null
+      }
+    }
+
+    // Group transitions by date (local date, not UTC)
+    const dates = new Set<string>()
+    transitions.forEach(t => {
+      const date = new Date(t.completed_at).toISOString().split('T')[0]
+      dates.add(date)
+    })
+
+    const sortedDates = Array.from(dates).sort((a, b) => b.localeCompare(a))
+    const today = new Date().toISOString().split('T')[0]
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+
+    // Calculate current streak
+    let currentStreak = 0
+    let checkDate = today
+    let dateIndex = 0
+
+    // If today has activity, start from today
+    if (sortedDates[0] === today) {
+      currentStreak = 1
+      checkDate = yesterday
+      dateIndex = 1
+    } else if (sortedDates[0] === yesterday) {
+      // If yesterday has activity but not today, streak is 1
+      currentStreak = 1
+      checkDate = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+      dateIndex = 1
+    }
+
+    // Continue counting consecutive days
+    while (dateIndex < sortedDates.length) {
+      const expectedDate = checkDate
+      if (sortedDates[dateIndex] === expectedDate) {
+        currentStreak++
+        dateIndex++
+        const checkDateObj = new Date(expectedDate)
+        checkDateObj.setDate(checkDateObj.getDate() - 1)
+        checkDate = checkDateObj.toISOString().split('T')[0]
+      } else {
+        break
+      }
+    }
+
+    // Calculate longest streak
+    let longestStreak = 1
+    let tempStreak = 1
+    for (let i = 1; i < sortedDates.length; i++) {
+      const prevDate = new Date(sortedDates[i - 1])
+      const currDate = new Date(sortedDates[i])
+      const daysDiff = Math.floor((prevDate.getTime() - currDate.getTime()) / (1000 * 60 * 60 * 24))
+      
+      if (daysDiff === 1) {
+        tempStreak++
+        longestStreak = Math.max(longestStreak, tempStreak)
+      } else {
+        tempStreak = 1
+      }
+    }
+
+    return {
+      current_streak: currentStreak,
+      longest_streak: longestStreak,
+      last_activity_date: sortedDates[0] || null
+    }
+  },
+
+  async getUserTotalTime(userId: string, daysBack?: number): Promise<number> {
+    let query = supabase
+      .from('transitions')
+      .select(`
+        ritual_id,
+        rituals(duration_seconds)
+      `)
+      .eq('user_id', userId)
+
+    if (daysBack) {
+      const cutoffDate = new Date()
+      cutoffDate.setDate(cutoffDate.getDate() - daysBack)
+      query = query.gte('completed_at', cutoffDate.toISOString())
+    }
+
+    const { data, error } = await query
+
+    if (error) throw error
+
+    let totalSeconds = 0
+    data?.forEach(transition => {
+      const duration = (transition as any).rituals?.duration_seconds
+      if (duration && typeof duration === 'number') {
+        totalSeconds += duration
+      }
+    })
+
+    return totalSeconds
+  },
+
+  async getUserWeeklyStats(userId: string) {
+    const sevenDaysAgo = new Date()
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+    sevenDaysAgo.setHours(0, 0, 0, 0)
+
+    const { data, error } = await supabase
+      .from('transitions')
+      .select('completed_at, kind')
+      .eq('user_id', userId)
+      .gte('completed_at', sevenDaysAgo.toISOString())
+      .order('completed_at', { ascending: true })
+
+    if (error) throw error
+
+    // Group by date
+    const statsByDate = new Map<string, { count: number; enter_count: number; exit_count: number }>()
+
+    // Initialize all 7 days
+    for (let i = 0; i < 7; i++) {
+      const date = new Date()
+      date.setDate(date.getDate() - i)
+      date.setHours(0, 0, 0, 0)
+      const dateStr = date.toISOString().split('T')[0]
+      statsByDate.set(dateStr, { count: 0, enter_count: 0, exit_count: 0 })
+    }
+
+    data?.forEach(transition => {
+      const dateStr = new Date(transition.completed_at).toISOString().split('T')[0]
+      const stats = statsByDate.get(dateStr)
+      if (stats) {
+        stats.count++
+        if (transition.kind === 'enter') {
+          stats.enter_count++
+        } else {
+          stats.exit_count++
+        }
+      }
+    })
+
+    return Array.from(statsByDate.entries())
+      .map(([date, stats]) => ({ date, ...stats }))
+      .sort((a, b) => a.date.localeCompare(b.date))
+  },
+
+  async getUserMonthlyStats(userId: string) {
+    const thirtyDaysAgo = new Date()
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+    thirtyDaysAgo.setHours(0, 0, 0, 0)
+
+    const { data: transitions, error: transitionsError } = await supabase
+      .from('transitions')
+      .select('kind, ritual_id')
+      .eq('user_id', userId)
+      .gte('completed_at', thirtyDaysAgo.toISOString())
+
+    if (transitionsError) throw transitionsError
+
+    const { data: rituals, error: ritualsError } = await supabase
+      .from('rituals')
+      .select('id, duration_seconds')
+      .in('id', transitions?.map(t => t.ritual_id).filter(Boolean) || [])
+
+    if (ritualsError) throw ritualsError
+
+    const ritualDurations = new Map(rituals?.map(r => [r.id, r.duration_seconds]) || [])
+
+    let enterCount = 0
+    let exitCount = 0
+    let totalTimeSeconds = 0
+
+    transitions?.forEach(transition => {
+      if (transition.kind === 'enter') {
+        enterCount++
+      } else {
+        exitCount++
+      }
+
+      if (transition.ritual_id) {
+        const duration = ritualDurations.get(transition.ritual_id) || 0
+        totalTimeSeconds += duration
+      }
+    })
+
+    return {
+      total_transitions: transitions?.length || 0,
+      enter_count: enterCount,
+      exit_count: exitCount,
+      total_time_seconds: totalTimeSeconds
+    }
+  },
+
+  async getUserTransitionBreakdown(userId: string, daysBack?: number) {
+    let query = supabase
+      .from('transitions')
+      .select('kind')
+      .eq('user_id', userId)
+
+    if (daysBack) {
+      const cutoffDate = new Date()
+      cutoffDate.setDate(cutoffDate.getDate() - daysBack)
+      query = query.gte('completed_at', cutoffDate.toISOString())
+    }
+
+    const { data, error } = await query
+
+    if (error) throw error
+
+    let enterCount = 0
+    let exitCount = 0
+
+    data?.forEach(transition => {
+      if (transition.kind === 'enter') {
+        enterCount++
+      } else {
+        exitCount++
+      }
+    })
+
+    const total = enterCount + exitCount
+    const enterPercentage = total > 0 ? Math.round((enterCount / total) * 100) : 0
+    const exitPercentage = total > 0 ? Math.round((exitCount / total) * 100) : 0
+
+    return {
+      enter_count: enterCount,
+      exit_count: exitCount,
+      enter_percentage: enterPercentage,
+      exit_percentage: exitPercentage
+    }
+  },
+
+  async getUserMostUsedRituals(userId: string, limit: number = 5) {
+    const { data, error } = await supabase
+      .from('transitions')
+      .select(`
+        ritual_id,
+        kind,
+        rituals(title)
+      `)
+      .eq('user_id', userId)
+      .not('ritual_id', 'is', null)
+
+    if (error) throw error
+
+    const ritualCounts = new Map<string, { count: number; title: string; kind: 'enter' | 'exit' }>()
+
+    data?.forEach(transition => {
+      if (!transition.ritual_id) return
+      const ritual = (transition as any).rituals
+      if (!ritual) return
+
+      const existing = ritualCounts.get(transition.ritual_id)
+      if (existing) {
+        existing.count++
+      } else {
+        ritualCounts.set(transition.ritual_id, {
+          count: 1,
+          title: ritual.title || 'Unknown',
+          kind: transition.kind as 'enter' | 'exit'
+        })
+      }
+    })
+
+    return Array.from(ritualCounts.entries())
+      .map(([ritual_id, data]) => ({
+        ritual_id,
+        ritual_title: data.title,
+        ritual_kind: data.kind,
+        usage_count: data.count
+      }))
+      .sort((a, b) => b.usage_count - a.usage_count)
+      .slice(0, limit)
+  },
+
+  async getUserRecentActivity(userId: string, limit: number = 10) {
+    const { data, error } = await supabase
+      .from('transitions')
+      .select(`
+        id,
+        ritual_id,
+        kind,
+        completed_at,
+        rituals(title)
+      `)
+      .eq('user_id', userId)
+      .order('completed_at', { ascending: false })
+      .limit(limit)
+
+    if (error) throw error
+
+    return data?.map(transition => ({
+      id: transition.id,
+      ritual_id: transition.ritual_id || undefined,
+      ritual_title: (transition as any).rituals?.title || undefined,
+      ritual_kind: transition.kind as 'enter' | 'exit',
+      completed_at: transition.completed_at
+    })) || []
+  },
+
+  async getUserDashboardStats(userId: string): Promise<UserDashboardStats> {
+    const [streak, totalTime, weeklyStats, monthlyStats, breakdown, mostUsed, recentActivity] = await Promise.all([
+      this.getUserStreak(userId),
+      this.getUserTotalTime(userId),
+      this.getUserWeeklyStats(userId),
+      this.getUserMonthlyStats(userId),
+      this.getUserTransitionBreakdown(userId),
+      this.getUserMostUsedRituals(userId, 5),
+      this.getUserRecentActivity(userId, 10)
+    ])
+
+    return {
+      streak,
+      total_time_seconds: totalTime,
+      total_transitions: monthlyStats.total_transitions,
+      weekly_stats: weeklyStats,
+      monthly_stats: monthlyStats,
+      transition_breakdown: breakdown,
+      most_used_rituals: mostUsed,
+      recent_activity: recentActivity
+    }
   }
 }

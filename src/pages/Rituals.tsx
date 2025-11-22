@@ -196,10 +196,10 @@ export function Rituals() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gray-50 py-8">
+      <div className="min-h-screen bg-dark-navy py-8">
         <div className="max-w-4xl mx-auto px-4">
           <div className="text-center">
-            <p className="text-red-600">Error loading rituals: {error}</p>
+            <p className="text-red-400">Error loading rituals: {error}</p>
           </div>
         </div>
       </div>
@@ -207,35 +207,35 @@ export function Rituals() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
+    <div className="min-h-screen bg-gray-50 dark:bg-dark-navy py-8">
       <div className="max-w-4xl mx-auto px-4">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Guided Transitions</h1>
-          <p className="text-gray-600">Manage your Enter and Exit transitions</p>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Guided Transitions</h1>
+          <p className="text-gray-700 dark:text-slate-100/80">Manage your Enter and Exit transitions</p>
         </div>
 
         {/* Create/Edit Form */}
         {showForm && (
-          <Card className="mb-8">
+          <Card className="mb-8 border border-cyan-200/20 bg-white/10 backdrop-blur-lg shadow-2xl shadow-black/30">
             <CardHeader>
-              <CardTitle>
+              <CardTitle className="text-white">
                 {editingRitual ? 'Edit Guided Transition' : 'Create Guided Transition'}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-3">
+                  <label className="block text-sm font-medium text-white mb-3">
                     Type
                   </label>
-                  <div className="flex bg-gray-100 rounded-lg p-1">
+                  <div className="flex bg-dark-section rounded-lg p-1">
                     <button
                       type="button"
                       onClick={() => setFormData({ ...formData, kind: 'enter' })}
                       className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-200 ${
                         formData.kind === 'enter'
-                          ? 'bg-white text-green-600 shadow-sm'
-                          : 'text-gray-600 hover:text-gray-900'
+                          ? 'bg-cyan-400 text-[#041128] shadow-sm'
+                          : 'text-slate-100/80 hover:text-white'
                       }`}
                     >
                       Enter Mode
@@ -245,8 +245,8 @@ export function Rituals() {
                       onClick={() => setFormData({ ...formData, kind: 'exit' })}
                       className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-200 ${
                         formData.kind === 'exit'
-                          ? 'bg-white text-orange-600 shadow-sm'
-                          : 'text-gray-600 hover:text-gray-900'
+                          ? 'bg-cyan-400 text-[#041128] shadow-sm'
+                          : 'text-slate-100/80 hover:text-white'
                       }`}
                     >
                       Exit Mode
@@ -255,7 +255,7 @@ export function Rituals() {
                 </div>
 
                 <div>
-                  <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="title" className="block text-sm font-medium text-white mb-2">
                     Title
                   </label>
                   <input
@@ -264,13 +264,13 @@ export function Rituals() {
                     required
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    className="w-full px-3 py-2 bg-dark-section border border-cyan-300/20 text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 placeholder:text-slate-400"
                     placeholder="e.g., 60-second Breath + Intention (Enter)"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="instructions" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="instructions" className="block text-sm font-medium text-white mb-2">
                     Instructions
                   </label>
                   <textarea
@@ -279,13 +279,13 @@ export function Rituals() {
                     rows={4}
                     value={formData.instructions}
                     onChange={(e) => setFormData({ ...formData, instructions: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    className="w-full px-3 py-2 bg-dark-section border border-cyan-300/20 text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 placeholder:text-slate-400"
                     placeholder="Describe the steps for this transition..."
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="duration" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="duration" className="block text-sm font-medium text-white mb-2">
                     Duration (seconds)
                   </label>
                   <input
@@ -298,7 +298,7 @@ export function Rituals() {
                       const cappedValue = value === '' ? '' : Math.min(parseInt(value) || 1, 300).toString()
                       setFormData({ ...formData, duration_seconds: cappedValue })
                     }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    className="w-full px-3 py-2 bg-dark-section border border-cyan-300/20 text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 placeholder:text-slate-400"
                     placeholder="e.g., 60 (seconds)"
                   />
                 </div>
@@ -327,15 +327,15 @@ export function Rituals() {
 
         {/* Enter Rituals */}
         <div className="mb-12">
-          <h2 className="text-2xl font-semibold text-gray-900 mb-6">Enter Transitions</h2>
+          <h2 className="text-2xl font-semibold text-gray-900 dark:text-white mb-6">Enter Transitions</h2>
           {enterRituals.length === 0 ? (
-            <Card>
+            <Card className="border border-cyan-200/20 bg-white/10 backdrop-blur-lg shadow-2xl shadow-black/30">
               <CardContent className="text-center py-12">
-                <div className="text-6xl mb-4 text-gray-300">•</div>
-                <h3 className="text-xl font-semibold text-gray-700 mb-2">
+                <div className="text-6xl mb-4 text-slate-100/40">•</div>
+                <h3 className="text-xl font-semibold text-white mb-2">
                   No enter rituals available
                 </h3>
-                <p className="text-gray-500 mb-6">
+                <p className="text-slate-100/60 mb-6">
                   Create your first Enter transition to start your day with intention.
                 </p>
               </CardContent>
@@ -362,15 +362,15 @@ export function Rituals() {
 
         {/* Exit Rituals */}
         <div>
-          <h2 className="text-2xl font-semibold text-gray-900 mb-6">Exit Transitions</h2>
+          <h2 className="text-2xl font-semibold text-gray-900 dark:text-white mb-6">Exit Transitions</h2>
           {exitRituals.length === 0 ? (
-            <Card>
+            <Card className="border border-cyan-200/20 bg-white/10 backdrop-blur-lg shadow-2xl shadow-black/30">
               <CardContent className="text-center py-12">
-                <div className="text-6xl mb-4 text-gray-300">•</div>
-                <h3 className="text-xl font-semibold text-gray-700 mb-2">
+                <div className="text-6xl mb-4 text-slate-100/40">•</div>
+                <h3 className="text-xl font-semibold text-white mb-2">
                   No exit rituals available
                 </h3>
-                <p className="text-gray-500 mb-6">
+                <p className="text-slate-100/60 mb-6">
                   Create your first Exit transition to end your day mindfully.
                 </p>
               </CardContent>

@@ -50,7 +50,7 @@ export function useInstantRituals() {
         {
           id: '1',
           title: '60-second Breath + Intention',
-          instructions: 'Take 2 deep breaths, then say out loud your focus for this shift. Set your intention to be present and caring.',
+          instructions: 'Take 2 deep breaths, then say out loud your focus for this shift or clinical work. Set your intention to be present and caring.',
           duration_seconds: 60,
           kind: 'enter',
           owner_id: 'default',
