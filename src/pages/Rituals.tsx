@@ -142,7 +142,6 @@ export function Rituals() {
   }
 
   const handleRitualComplete = async (ritual: Ritual) => {
-    console.debug('[Rituals] handleRitualComplete called for:', ritual.title)
     
     if (!user) {
       console.error('[Rituals] No user available')
@@ -156,12 +155,8 @@ export function Rituals() {
       completed_at: new Date().toISOString()
     }
 
-    console.debug('[Rituals] About to queue transition:', transitionData)
-
-    try {
-      const result = await queueTransition(transitionData)
-      console.debug('[Rituals] queueTransition result:', result)
-      console.log('Ritual completed successfully:', ritual.title)
+      try {
+        await queueTransition(transitionData)
     } catch (error) {
       console.error('Error logging ritual completion:', error)
     }

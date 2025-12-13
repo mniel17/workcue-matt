@@ -229,6 +229,40 @@ The admin dashboard provides:
 - Review Supabase documentation
 - Check browser console for errors
 
+## 🧪 Beta Testing
+
+### For Beta Testers
+
+1. **Sign Up**: Create an account using the sign-up page
+2. **Complete Onboarding**: Set your preferred rituals in Profile settings
+3. **Try Core Features**:
+   - Run Enter/Exit transitions from Home
+   - Create custom rituals in Rituals page
+   - View your progress in Dashboard
+   - Browse the Transition Library
+
+### Known Limitations
+
+- Push notifications require VAPID key configuration (coming soon)
+- iOS PWA notifications have limitations
+- Some features may be unavailable offline
+
+### Reporting Issues
+
+Please report bugs or issues via:
+- Email: support@workcue.app
+- Include: Browser/device, steps to reproduce, screenshots if possible
+
+### Beta Testing Checklist
+
+- [ ] Sign up and create account
+- [ ] Complete at least one Enter transition
+- [ ] Complete at least one Exit transition
+- [ ] Create a custom ritual
+- [ ] View Dashboard statistics
+- [ ] Test offline functionality
+- [ ] Try PWA installation
+
 ## 📄 License
 
 This project is licensed under the MIT License - see the LICENSE file for details.

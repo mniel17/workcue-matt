@@ -77,15 +77,13 @@ export function Home() {
   const handleRitualSelect = (ritual: any) => {
     setSelectedRitual(ritual)
     // Automatically start the transition when selected
-    console.log('Ritual started:', ritual.title)
   }
 
   const handleRitualStart = () => {
-    console.log('Transition started:', selectedRitual?.title)
+    // Transition started
   }
 
   const handleRitualComplete = async () => {
-    console.debug('[Home] handleTransitionComplete called')
     
     if (!user || !selectedRitual) {
       console.error('[Home] Missing user or selectedRitual:', { user: !!user, selectedRitual: !!selectedRitual })
@@ -99,12 +97,8 @@ export function Home() {
       completed_at: new Date().toISOString()
     }
 
-    console.debug('[Home] About to queue transition record:', transitionData)
-
     try {
-      const result = await queueTransition(transitionData)
-      console.debug('[Home] queueTransition result:', result)
-      console.log('Transition completed and logged successfully')
+      await queueTransition(transitionData)
       
       // Auto-return to home after a short delay
       setTimeout(() => {

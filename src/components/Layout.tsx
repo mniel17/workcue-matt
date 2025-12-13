@@ -13,7 +13,6 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   const { user, profile, signOut } = useInstantAuth()
-  console.debug('[Layout] Current user profile:', { role: profile?.role, organization_role: profile?.organization_role, organization_id: profile?.organization_id })
   const location = useLocation()
   const navigate = useNavigate()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -69,7 +68,6 @@ export function Layout({ children }: LayoutProps) {
 
 
   const handleSignOut = async () => {
-    console.log('Sign out button clicked')
     try {
       // Add timeout to prevent hanging
       const signOutPromise = signOut()
@@ -81,16 +79,12 @@ export function Layout({ children }: LayoutProps) {
       
       if (error) {
         console.error('Sign out error:', error)
-      } else {
-        console.log('Sign out successful')
       }
     } catch (err) {
       console.error('Sign out error:', err)
-      console.log('Sign out timed out or failed, proceeding with local sign out')
     }
     
     // Always navigate to landing page regardless of Supabase response
-    console.log('Navigating to landing page')
     navigate('/')
   }
 
@@ -129,8 +123,8 @@ export function Layout({ children }: LayoutProps) {
                 to="/app/dashboard"
                 className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                   location.pathname === '/app/dashboard'
-                    ? 'text-cyan-300 bg-cyan-400/10'
-                    : 'text-cyan-100/80 hover:text-cyan-300'
+                    ? 'text-cyan-600 dark:text-cyan-300 bg-cyan-100 dark:bg-cyan-400/10'
+                    : 'text-gray-700 dark:text-cyan-100/80 hover:text-cyan-600 dark:hover:text-cyan-300'
                 }`}
                 delay={50}
               >
@@ -246,7 +240,6 @@ export function Layout({ children }: LayoutProps) {
                 onClick={(e) => {
                   e.preventDefault()
                   e.stopPropagation()
-                  console.log('Hamburger button clicked, current state:', mobileMenuOpen)
                   setMobileMenuOpen(!mobileMenuOpen)
                 }}
                 className="md:hidden p-3 rounded-md text-gray-700 dark:text-cyan-100/80 hover:text-cyan-600 dark:hover:text-cyan-300 hover:bg-gray-100 dark:hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-cyan-300 min-h-[44px] min-w-[44px] flex items-center justify-center"
@@ -299,8 +292,8 @@ export function Layout({ children }: LayoutProps) {
                 to="/app/dashboard"
                 className={`block px-4 py-3 rounded-md text-base font-medium transition-colors ${
                   location.pathname === '/app/dashboard'
-                    ? 'text-cyan-300 bg-cyan-400/10'
-                    : 'text-cyan-100/80 hover:text-cyan-300 hover:bg-white/10'
+                    ? 'text-cyan-600 dark:text-cyan-300 bg-cyan-100 dark:bg-cyan-400/10'
+                    : 'text-gray-700 dark:text-cyan-100/80 hover:text-cyan-600 dark:hover:text-cyan-300 hover:bg-gray-100 dark:hover:bg-white/10'
                 }`}
                 delay={50}
                 onClick={() => setMobileMenuOpen(false)}
